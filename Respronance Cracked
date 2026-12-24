@@ -1,5 +1,4 @@
 -- Respronance v1.1, optimized build with official Roblox image asset.
-local _u = game:GetService("UserInputService") pcall(function() if _u.TouchEnabled and not _u.MouseEnabled then _u.GetPlatform = function() return Enum.Platform.Android end end end)
 local sources = {}
 sources.Library = [====[
 local requireModule = ...
