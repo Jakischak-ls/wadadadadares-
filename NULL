@@ -1754,6 +1754,13 @@ function Library:GetCustomIcon(IconName: string): any
         return LucideIcon
     end
 
+    -- Keep tab/groupbox controls from becoming blank when a source uses
+    -- an icon name that is not present in this bundled Lucide registry.
+    local FallbackIcon = Library:GetIcon("circle-help")
+    if FallbackIcon then
+        return FallbackIcon
+    end
+
     return nil
 end
 
@@ -8041,7 +8048,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Info.Compact and 28 or 48) or (Info.Compact and 15 or 33)),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Info.Compact and 25 or 42) or (Info.Compact and 15 or 33)),
             Visible = Slider.Visible,
             Parent = Container,
         })
@@ -8063,7 +8070,7 @@ do
             AnchorPoint = Vector2.new(0, 1),
             BackgroundColor3 = "MainColor",
             Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and 24 or 15),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 20 or 15),
             Text = "",
             Parent = Holder,
         })
@@ -8500,7 +8507,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Dropdown.Text and 48 or 28) or (Dropdown.Text and 39 or 21)),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Dropdown.Text and 42 or 26) or (Dropdown.Text and 39 or 21)),
             Visible = Dropdown.Visible,
             Parent = Container,
         })
@@ -9443,7 +9450,7 @@ do
 
         function Dropdown:SetText(Text: string)
             Dropdown.Text = Text
-            Holder.Size = UDim2.new(1, 0, 0, Library.IsMobile and (Text and 48 or 28) or (Text and 39 or 21))
+            Holder.Size = UDim2.new(1, 0, 0, Library.IsMobile and (Text and 42 or 26) or (Text and 39 or 21))
 
             Label.Text = Text and Text or ""
             Label.Visible = not not Text
@@ -11311,7 +11318,11 @@ function Library:CreateWindow(WindowInfo)
         if WindowInfo.Icon then
             local Icon = Library:GetCustomIcon(WindowInfo.Icon)
             WindowIcon = New("ImageLabel", {
+                BackgroundTransparency = 1,
                 Size = WindowInfo.IconSize,
+                ImageColor3 = Color3.fromRGB(255, 255, 255),
+                ImageTransparency = 0,
+                ScaleType = Enum.ScaleType.Fit,
                 Parent = TitleHolder,
             })
             if Icon then
@@ -12484,7 +12495,7 @@ function Library:CreateWindow(WindowInfo)
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     CanvasSize = UDim2.fromScale(0, 0),
-                    Position = UDim2.fromOffset(0, Library.IsMobile and 45 or 35),
+                    Position = UDim2.fromOffset(0, Library.IsMobile and 40 or 35),
                     ScrollBarThickness = 0,
                     Size = UDim2.new(1, 0, 1, Library.IsMobile and -45 or -35),
                     Visible = false,
@@ -12565,10 +12576,10 @@ function Library:CreateWindow(WindowInfo)
 
                     local ContentSize = (List.AbsoluteContentSize.Y / Library.DPIScale) + (Library.IsMobile and 8 or 14)
                     if Tabbox.PoppedOut then
-                        ContentSize = math.min(ContentSize, GetPopOutBodyMaxHeight(Tabbox, Library.IsMobile and 45 or 35))
+                        ContentSize = math.min(ContentSize, GetPopOutBodyMaxHeight(Tabbox, Library.IsMobile and 40 or 35))
                     end
 
-                    TabboxHolder.Size = UDim2.new(1, 0, 0, ContentSize + (Library.IsMobile and 45 or 35))
+                    TabboxHolder.Size = UDim2.new(1, 0, 0, ContentSize + (Library.IsMobile and 40 or 35))
                     if IsNested then
                         ParentObj:Resize()
                     end
@@ -14042,7 +14053,7 @@ function Library:CreateWindow(WindowInfo)
 
             local ButtonContainer = New("Frame", {
                 BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(0, Library.IsMobile and 40 or 26),
+                Size = UDim2.fromOffset(0, Library.IsMobile and 36 or 26),
                 LayoutOrder = ButtonInfo.Order or 0,
                 ZIndex = 2,
                 Parent = ButtonsHolder,
@@ -14070,7 +14081,7 @@ function Library:CreateWindow(WindowInfo)
                 BackgroundColor3 = BtnColor,
                 BorderColor3 = BtnOutline,
                 BackgroundTransparency = WaitTime > 0 and 0.5 or 0,
-                Size = UDim2.fromOffset(0, Library.IsMobile and 40 or 26),
+                Size = UDim2.fromOffset(0, Library.IsMobile and 36 or 26),
                 Text = "",
                 AutoButtonColor = false,
                 ZIndex = 2,
@@ -14111,7 +14122,7 @@ function Library:CreateWindow(WindowInfo)
 
             local LabelX, _ = Library:GetTextBounds(BtnLabel.Text, Library.Scheme.Font, 14, 250)
             local ButtonWidth = Library.IsMobile and math.max(LabelX + 30, 88) or LabelX + 30
-            ButtonContainer.Size = UDim2.fromOffset(ButtonWidth, Library.IsMobile and 40 or 26)
+            ButtonContainer.Size = UDim2.fromOffset(ButtonWidth, Library.IsMobile and 36 or 26)
             TextBtn.Size = ButtonContainer.Size
 
             local ProgressBar
@@ -37783,7 +37794,7 @@ Escape Timer: %*]]
 			EnableSidebarResize = not lib.IsMobile,
 			DisableCompactingSnap = true,
 			Icon = 104345436826847,
-			IconSize = UDim2.fromOffset(32, 32),
+			IconSize = UDim2.fromOffset(36, 36),
 			CornerRadius = 6,
 			Compact = true,
 			ShowCustomCursor = true,
@@ -37868,6 +37879,18 @@ Escape Timer: %*]]
 
 		Watermark = lib:AddDraggableLabel("", 104345436826847)
 		Watermark:SetVisible(true)
+		pcall(function()
+			local watermarkIcon = Watermark.Label and Watermark.Label:FindFirstChildOfClass("ImageLabel")
+			if watermarkIcon then
+				watermarkIcon.Image = "rbxassetid://104345436826847"
+				watermarkIcon.ImageRectOffset = Vector2.zero
+				watermarkIcon.ImageRectSize = Vector2.zero
+				watermarkIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+				watermarkIcon.ImageTransparency = 0
+				watermarkIcon.ScaleType = Enum.ScaleType.Fit
+				watermarkIcon.Size = UDim2.fromOffset(22, 22)
+			end
+		end)
 		-- Status pill logo: Hello Kitty logo in Hello Kitty theme, Kozmoz logo otherwise
 		task.spawn(function()
 			local pillKozmozLogo = "rbxassetid://104345436826847"
