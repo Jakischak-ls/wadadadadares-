@@ -11328,15 +11328,40 @@ function Library:CreateWindow(WindowInfo)
             if Icon then
                 Library:ApplyLucideIcon(WindowIcon, Icon)
             end
-            -- Direct image fallback: keep the header brand mark visible even if
-            -- the Lucide registry is unavailable or the custom-icon lookup fails.
+            -- Header logo: try the supplied image ID, then its Roblox thumbnail.
+            -- If the asset is private, moderated, or unavailable, show a built-in icon.
             if WindowInfo.Icon == 104345436826847 or tostring(WindowInfo.Icon) == "104345436826847" then
                 WindowIcon.Image = "rbxassetid://104345436826847"
                 WindowIcon.ImageRectOffset = Vector2.zero
                 WindowIcon.ImageRectSize = Vector2.zero
-                WindowIcon.Visible = true
+                WindowIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
                 WindowIcon.ImageTransparency = 0
+                WindowIcon.ScaleType = Enum.ScaleType.Fit
+                WindowIcon.Visible = true
                 WindowIcon.Size = UDim2.fromOffset(30, 30)
+
+                task.spawn(function()
+                    task.wait(2)
+                    if not WindowIcon or not WindowIcon.Parent then return end
+                    if not WindowIcon.IsLoaded then
+                        WindowIcon.Image = "rbxthumb://type=Asset&id=104345436826847&w=150&h=150"
+                        WindowIcon.ImageRectOffset = Vector2.zero
+                        WindowIcon.ImageRectSize = Vector2.zero
+                        WindowIcon.ImageTransparency = 0
+                        WindowIcon.Visible = true
+                        task.wait(3)
+                    end
+                    if WindowIcon and WindowIcon.Parent and not WindowIcon.IsLoaded then
+                        local fallback = Library:GetIcon("house")
+                        if fallback then
+                            Library:ApplyLucideIcon(WindowIcon, fallback)
+                        else
+                            WindowIcon.Image = ""
+                        end
+                        WindowIcon.Visible = true
+                        WindowIcon.ImageTransparency = 0
+                    end
+                end)
             end
         else
             WindowIcon = New("TextLabel", {
