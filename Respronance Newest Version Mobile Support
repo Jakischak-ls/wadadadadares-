@@ -1,4 +1,4 @@
--- Respronance v1.1, optimized build with official Roblox image asset.
+-- Respronance v1.2.5, optimized build with official Roblox image asset.
 local sources = {}
 sources.Library = [====[
 local requireModule = ...
@@ -16,7 +16,7 @@ local Teams: Teams = cloneref(game:GetService("Teams"))
 local TweenService: TweenService = cloneref(game:GetService("TweenService"))
 
 local getgenv = getgenv or function()
-    return shared
+    return _G
 end
 local setclipboard = setclipboard or nil
 local protectgui = protectgui or (syn and syn.protect_gui) or function() end
@@ -303,7 +303,7 @@ local Library = {
 if RunService:IsStudio() then
     if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
         Library.IsMobile = true
-        Library.OriginalMinSize = Vector2.new(480, 240)
+        Library.OriginalMinSize = Vector2.new(260, 200)
     else
         Library.IsMobile = false
         Library.OriginalMinSize = Vector2.new(480, 360)
@@ -314,7 +314,8 @@ else
     end)
 
     Library.IsMobile = (Library.DevicePlatform == Enum.Platform.Android or Library.DevicePlatform == Enum.Platform.IOS)
-    Library.OriginalMinSize = Library.IsMobile and Vector2.new(480, 240) or Vector2.new(480, 360)
+        or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+    Library.OriginalMinSize = Library.IsMobile and Vector2.new(260, 200) or Vector2.new(480, 360)
 end
 
 local Templates = {
@@ -1554,6 +1555,9 @@ local function FillInstance(Table: { [string]: any }, Instance: GuiObject)
             end
         end
 
+        if key == "TextSize" and Library.IsMobile and typeof(value) == "number" then
+            value = math.max(12, math.floor(value * 0.9 + 0.5))
+        end
         Instance[key] = value
     end
 
@@ -3263,7 +3267,11 @@ function Library:AddDraggableButton(...)
         local X, Y = Library:GetTextBounds(Text, Library.Scheme.Font, 16)
 
         Button.Text = Text
-        Button.Size = UDim2.fromOffset(X * 2, Y * 2)
+        local Minimum = Library.IsMobile and 44 or 0
+        Button.Size = UDim2.fromOffset(
+            math.max(Library.IsMobile and (X + 16) or X * 2, Minimum),
+            math.max(Library.IsMobile and 44 or Y * 2, Minimum)
+        )
     end
 
     Library:MakeDraggable(Button, Button, true)
@@ -3631,6 +3639,28 @@ function Library:AddContextMenu(
         })
     end
 
+    local function PositionMenu()
+        local Delta = typeof(Offset) == "function" and Offset() or Offset
+        local X = math.floor(Holder.AbsolutePosition.X + Delta[1])
+        local Y = math.floor(Holder.AbsolutePosition.Y + Delta[2])
+        if Library.IsMobile then
+            local Viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(360, 640)
+            local TargetSize = typeof(Table.Size) == "function" and Table.Size() or Table.Size
+            local Width = TargetSize.X.Offset + TargetSize.X.Scale * Holder.AbsoluteSize.X
+            local Height = TargetSize.Y.Offset + TargetSize.Y.Scale * Holder.AbsoluteSize.Y
+            local Margin = 8
+            X = math.clamp(X, Margin, math.max(Margin, Viewport.X - Width - Margin))
+            if Y + Height > Viewport.Y - Margin then
+                local Above = Holder.AbsolutePosition.Y - Height - 4
+                if Above >= Margin then
+                    Y = Above
+                end
+            end
+            Y = math.clamp(Y, Margin, math.max(Margin, Viewport.Y - Height - Margin))
+        end
+        Menu.Position = UDim2.fromOffset(X, Y)
+    end
+
     function Table:Open()
         if CurrentMenu == Table then
             return
@@ -3646,17 +3676,7 @@ function Library:AddContextMenu(
         Menu.Parent = nil
         Menu.Parent = TargetParent
 
-        if typeof(Offset) == "function" then
-            Menu.Position = UDim2.fromOffset(
-                math.floor(Holder.AbsolutePosition.X + Offset()[1]),
-                math.floor(Holder.AbsolutePosition.Y + Offset()[2])
-            )
-        else
-            Menu.Position = UDim2.fromOffset(
-                math.floor(Holder.AbsolutePosition.X + Offset[1]),
-                math.floor(Holder.AbsolutePosition.Y + Offset[2])
-            )
-        end
+        PositionMenu()
 
         local TargetSize = typeof(Table.Size) == "function" and Table.Size() or Table.Size
 
@@ -3707,17 +3727,7 @@ function Library:AddContextMenu(
         end
 
         Table.Signal = Holder:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
-            if typeof(Offset) == "function" then
-                Menu.Position = UDim2.fromOffset(
-                    math.floor(Holder.AbsolutePosition.X + Offset()[1]),
-                    math.floor(Holder.AbsolutePosition.Y + Offset()[2])
-                )
-            else
-                Menu.Position = UDim2.fromOffset(
-                    math.floor(Holder.AbsolutePosition.X + Offset[1]),
-                    math.floor(Holder.AbsolutePosition.Y + Offset[2])
-                )
-            end
+            PositionMenu()
 
             local HolderAllowed = Library:IsInsideFrame(Library.WindowContainer, Holder)
             if not HolderAllowed then
@@ -4276,9 +4286,9 @@ do
 
         local Picker = New("TextButton", {
             BackgroundColor3 = "MainColor",
-            Size = UDim2.fromOffset(18, 18),
+            Size = UDim2.fromOffset(Library.IsMobile and 26 or 18, Library.IsMobile and 26 or 18),
             Text = (IsForButton and SlideOverflow) and "" or KeyPicker.Value,
-            TextSize = 14,
+            TextSize = Library.IsMobile and 16 or 14,
             TextTransparency = 0.4,
             Parent = ToggleLabel,
         })
@@ -5253,7 +5263,7 @@ do
 
         local Holder = New("TextButton", {
             BackgroundColor3 = ColorPicker.Value,
-            Size = UDim2.fromOffset(18, 18),
+            Size = UDim2.fromOffset(Library.IsMobile and 26 or 18, Library.IsMobile and 26 or 18),
             Text = "",
             Parent = ToggleLabel,
         })
@@ -6321,9 +6331,9 @@ do
 
         local TextLabel = New("TextLabel", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 18),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 22 or 18),
             Text = Label.Text,
-            TextSize = Data.Size,
+            TextSize = Library.IsMobile and math.max(Data.Size, 16) or Data.Size,
             TextWrapped = Label.DoesWrap,
             TextXAlignment = Groupbox.IsKeyTab and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
             Visible = Label.Visible,
@@ -6339,7 +6349,7 @@ do
             if Width <= 0 then return end
 
             local _, Y = Library:GetTextBounds(Label.Text, TextLabel.FontFace, TextLabel.TextSize, Width)
-            TextLabel.Size = UDim2.new(1, 0, 0, Y + 4)
+            TextLabel.Size = UDim2.new(1, 0, 0, Library.IsMobile and math.max(22, Y + 4) or Y + 4)
         end
 
         function Label:SetVisible(Visible: boolean)
@@ -6518,7 +6528,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 21),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 28 or 21),
             Parent = Container,
         })
 
@@ -6612,7 +6622,7 @@ do
                 LayoutOrder = 1,
                 Size = UDim2.fromOffset(0, 16),
                 Text = Button.Text,
-                TextSize = 14,
+                TextSize = Library.IsMobile and 16 or 14,
                 TextTransparency = Button.Disabled and 0.8 or 0.4,
                 Parent = Content,
             })
@@ -6989,7 +6999,7 @@ do
         local Button = New("TextButton", {
             Active = not Toggle.Disabled,
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 18),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 28 or 18),
             Text = "",
             Visible = Toggle.Visible,
             Parent = Container,
@@ -6997,10 +7007,10 @@ do
 
         local Label = New("TextLabel", {
             BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(26, 0),
-            Size = UDim2.new(1, -26, 1, 0),
+            Position = UDim2.fromOffset(Library.IsMobile and 28 or 26, 0),
+            Size = UDim2.new(1, Library.IsMobile and -28 or -26, 1, 0),
             Text = Toggle.Text,
-            TextSize = 14,
+            TextSize = Library.IsMobile and 16 or 14,
             TextTransparency = 0.4,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Button,
@@ -7015,7 +7025,9 @@ do
 
         local Checkbox = New("Frame", {
             BackgroundColor3 = "MainColor",
-            Size = UDim2.fromScale(1, 1),
+            AnchorPoint = Library.IsMobile and Vector2.new(0, 0.5) or Vector2.zero,
+            Position = Library.IsMobile and UDim2.fromScale(0, 0.5) or UDim2.fromOffset(0, 0),
+            Size = Library.IsMobile and UDim2.fromOffset(20, 20) or UDim2.fromScale(1, 1),
             SizeConstraint = Enum.SizeConstraint.RelativeYY,
             Parent = Button,
         })
@@ -7247,7 +7259,7 @@ do
         local Button = New("TextButton", {
             Active = not Toggle.Disabled,
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 18),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 28 or 18),
             Text = "",
             Visible = Toggle.Visible,
             Parent = Container,
@@ -7257,7 +7269,7 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.new(1, -40, 1, 0),
             Text = Toggle.Text,
-            TextSize = 14,
+            TextSize = Library.IsMobile and 16 or 14,
             TextTransparency = 0.4,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Button,
@@ -7271,9 +7283,9 @@ do
         })
 
         local Switch = New("Frame", {
-            AnchorPoint = Vector2.new(1, 0),
+            AnchorPoint = Library.IsMobile and Vector2.new(1, 0.5) or Vector2.new(1, 0),
             BackgroundColor3 = "MainColor",
-            Position = UDim2.fromScale(1, 0),
+            Position = UDim2.fromScale(1, Library.IsMobile and 0.5 or 0),
             Size = UDim2.fromOffset(32, 18),
             Parent = Button,
         })
@@ -7522,7 +7534,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 39),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 48 or 39),
             Visible = Input.Visible,
             Parent = Container,
         })
@@ -7531,7 +7543,7 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 14),
             Text = Input.Text,
-            TextSize = 14,
+            TextSize = Library.IsMobile and 16 or 14,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Holder,
         })
@@ -7542,7 +7554,7 @@ do
             ClearTextOnFocus = not Input.Disabled and Input.ClearTextOnFocus,
             PlaceholderText = Input.Placeholder,
             Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(1, 0, 0, 21),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 28 or 21),
             Text = Input.Value,
             TextEditable = not Input.Disabled,
             TextScaled = true,
@@ -7777,7 +7789,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Info.Compact and 15 or 33),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Info.Compact and 28 or 48) or (Info.Compact and 15 or 33)),
             Visible = Slider.Visible,
             Parent = Container,
         })
@@ -7788,7 +7800,7 @@ do
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 14),
                 Text = Slider.Text,
-                TextSize = 14,
+                TextSize = Library.IsMobile and 16 or 14,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = Holder,
             })
@@ -7799,7 +7811,7 @@ do
             AnchorPoint = Vector2.new(0, 1),
             BackgroundColor3 = "MainColor",
             Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(1, 0, 0, 15),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 28 or 15),
             Text = "",
             Parent = Holder,
         })
@@ -8236,7 +8248,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Dropdown.Text and 39 or 21),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Dropdown.Text and 48 or 28) or (Dropdown.Text and 39 or 21)),
             Visible = Dropdown.Visible,
             Parent = Container,
         })
@@ -8245,7 +8257,7 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 14),
             Text = Dropdown.Text,
-            TextSize = 14,
+            TextSize = Library.IsMobile and 16 or 14,
             TextXAlignment = Enum.TextXAlignment.Left,
             Visible = not not Info.Text,
             ZIndex = 3,
@@ -8256,7 +8268,7 @@ do
             AnchorPoint = Vector2.new(0, 1),
             BackgroundColor3 = "MainColor",
             Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(1, 0, 0, 21),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 28 or 21),
             Text = "",
             TextTransparency = 1,
             ZIndex = 2,
@@ -8284,7 +8296,8 @@ do
 
         local DisplayImage = New("ImageLabel", {
             BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(-4, 3),
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, -4, 0.5, 0),
             Size = UDim2.fromOffset(16, 16),
             Image = "",
             ImageTransparency = 1,
@@ -8295,9 +8308,9 @@ do
         local DisplayButton = New("TextButton", {
             Active = not Dropdown.Disabled,
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 21),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 28 or 21),
             Text = "---",
-            TextSize = 14,
+            TextSize = Library.IsMobile and 16 or 14,
             TextXAlignment = Enum.TextXAlignment.Left,
             ZIndex = 2,
             Parent = DisplayContainer,
@@ -8421,14 +8434,15 @@ do
         )
         Dropdown.Menu = MenuTable
 
-        local ItemHeight = 21
-        local PoolSize = math.max(1, Info.MaxVisibleDropdownItems + 2)
+        local ItemHeight = Library.IsMobile and 28 or 21
+        local MaxVisibleItems = Library.IsMobile and math.min(Info.MaxVisibleDropdownItems, 5) or Info.MaxVisibleDropdownItems
+        local PoolSize = math.max(1, MaxVisibleItems + 2)
         local Pool = {}
         local FilteredEntries = {}
 
         function Dropdown:RecalculateListSize(Count)
             local ItemCount = Count or #FilteredEntries
-            local Y = math.clamp(ItemCount * ItemHeight, 0, Info.MaxVisibleDropdownItems * ItemHeight)
+            local Y = math.clamp(ItemCount * ItemHeight, 0, MaxVisibleItems * ItemHeight)
 
             MenuTable.Menu.CanvasSize = UDim2.fromOffset(0, ItemCount * ItemHeight)
 
@@ -8791,7 +8805,8 @@ do
                 Image = "",
                 ImageTransparency = 0.5,
                 Size = UDim2.fromOffset(16, 16),
-                Position = UDim2.fromOffset(4, 3),
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, 4, 0.5, 0),
                 Visible = false,
                 Parent = Container,
             })
@@ -8800,7 +8815,7 @@ do
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, ItemHeight),
                 Text = "",
-                TextSize = 14,
+                TextSize = Library.IsMobile and 16 or 14,
                 TextTransparency = 0.5,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 Parent = Container,
@@ -9176,7 +9191,7 @@ do
 
         function Dropdown:SetText(Text: string)
             Dropdown.Text = Text
-            Holder.Size = UDim2.new(1, 0, 0, Text and 39 or 21)
+            Holder.Size = UDim2.new(1, 0, 0, Library.IsMobile and (Text and 48 or 28) or (Text and 39 or 21))
 
             Label.Text = Text and Text or ""
             Label.Visible = not not Text
@@ -10028,7 +10043,7 @@ do
             })
 
             DepboxList = New("UIListLayout", {
-                Padding = UDim.new(0, 8),
+                Padding = UDim.new(0, Library.IsMobile and 2 or 8),
                 Parent = DepboxContainer,
             })
         end
@@ -10048,7 +10063,10 @@ do
         }
 
         function Depbox:Resize()
-            DepboxContainer.Size = UDim2.new(1, 0, 0, DepboxList.AbsoluteContentSize.Y / Library.DPIScale)
+            local targetSize = UDim2.new(1, 0, 0, DepboxList.AbsoluteContentSize.Y / Library.DPIScale)
+            if DepboxContainer.Size ~= targetSize then
+                DepboxContainer.Size = targetSize
+            end
             Groupbox:Resize()
         end
 
@@ -10095,12 +10113,18 @@ do
             end
         end
 
+        local depboxResizePending = false
         table.insert(Depbox.Connections, DepboxList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-            if not Depbox.Visible then
+            if not Depbox.Visible or Depbox.Destroyed or depboxResizePending then
                 return
             end
-
-            Depbox:Resize()
+            depboxResizePending = true
+            task.defer(function()
+                depboxResizePending = false
+                if Depbox.Visible and not Depbox.Destroyed then
+                    Depbox:Resize()
+                end
+            end)
         end))
 
         function Depbox:SetupDependencies(Dependencies)
@@ -10189,14 +10213,14 @@ do
             Library:AddOutline(DepGroupboxContainer)
 
             DepGroupboxList = New("UIListLayout", {
-                Padding = UDim.new(0, 8),
+                Padding = UDim.new(0, Library.IsMobile and 2 or 8),
                 Parent = DepGroupboxContainer,
             })
             New("UIPadding", {
-                PaddingBottom = UDim.new(0, 7),
-                PaddingLeft = UDim.new(0, 7),
-                PaddingRight = UDim.new(0, 7),
-                PaddingTop = UDim.new(0, 7),
+                PaddingBottom = UDim.new(0, Library.IsMobile and 4 or 7),
+                PaddingLeft = UDim.new(0, Library.IsMobile and 4 or 7),
+                PaddingRight = UDim.new(0, Library.IsMobile and 4 or 7),
+                PaddingTop = UDim.new(0, Library.IsMobile and 4 or 7),
                 Parent = DepGroupboxContainer,
             })
         end
@@ -10218,7 +10242,7 @@ do
         }
 
         function DepGroupbox:Resize()
-            DepGroupboxContainer.Size = UDim2.new(1, 0, 0, (DepGroupboxList.AbsoluteContentSize.Y / Library.DPIScale) + 18)
+            DepGroupboxContainer.Size = UDim2.new(1, 0, 0, (DepGroupboxList.AbsoluteContentSize.Y / Library.DPIScale) + (Library.IsMobile and 8 or 18))
         end
 
         function DepGroupbox:Update(CancelSearch)
@@ -10487,7 +10511,7 @@ function Library:Notify(...)
             ImageRectSize = CloseIcon and CloseIcon.ImageRectSize or Vector2.zero,
             ImageTransparency = 0.5,
             Position = UDim2.new(1, -8, 0, 8),
-            Size = UDim2.fromOffset(14, 14),
+            Size = UDim2.fromOffset(Library.IsMobile and 30 or 14, Library.IsMobile and 30 or 14),
             ZIndex = 6,
             Parent = Holder,
         })
@@ -10614,7 +10638,7 @@ function Library:Notify(...)
     function Data:Resize()
         local ExtraWidth = BigIconLabel and 32 or 0
         local IconWidth = IconLabel and 21 or 0
-        local CloseWidth = Data.Closable and 20 or 0
+        local CloseWidth = Data.Closable and (Library.IsMobile and 34 or 20) or 0
         local MaxTextWidth = math.max(
             40,
             (NotificationArea.AbsoluteSize.X / Library.DPIScale) - 24 - ExtraWidth - CloseWidth
@@ -10800,16 +10824,37 @@ end
 
 function Library:CreateWindow(WindowInfo)
     WindowInfo = Library:Validate(WindowInfo, Templates.Window)
-    local ViewportSize: Vector2 = workspace.CurrentCamera.ViewportSize
+    if Library.IsMobile then
+        WindowInfo.MinContainerWidth = math.min(WindowInfo.MinContainerWidth, 160)
+    end
+    local Camera = workspace.CurrentCamera
+    while not Camera do
+        workspace:GetPropertyChangedSignal("CurrentCamera"):Wait()
+        Camera = workspace.CurrentCamera
+    end
+    local ViewportSize: Vector2 = Camera.ViewportSize
     if RunService:IsStudio() and ViewportSize.X <= 5 and ViewportSize.Y <= 5 then
         repeat
-            ViewportSize = workspace.CurrentCamera.ViewportSize
+            ViewportSize = Camera.ViewportSize
             task.wait()
         until ViewportSize.X > 5 and ViewportSize.Y > 5
     end
 
-    local MaxX = ViewportSize.X - 64
-    local MaxY = ViewportSize.Y - 64
+    local function MobileWindowSize(Size: Vector2): UDim2
+        local Landscape = Size.X > Size.Y
+        return UDim2.fromOffset(
+            math.floor(math.min(Landscape and 715 or 480, Size.X * 0.92)),
+            math.floor(math.min(Landscape and 594 or 560, Size.Y * (Landscape and 0.9 or 0.8)))
+        )
+    end
+    if Library.IsMobile then
+        WindowInfo.Size = MobileWindowSize(ViewportSize)
+    end
+    local RequestedSize = WindowInfo.Size
+
+    local Margin = Library.IsMobile and 24 or 64
+    local MaxX = math.max(1, ViewportSize.X - Margin)
+    local MaxY = math.max(1, ViewportSize.Y - Margin)
 
     Library.OriginalMinSize =
         Vector2.new(math.min(Library.OriginalMinSize.X, MaxX), math.min(Library.OriginalMinSize.Y, MaxY))
@@ -10841,6 +10886,9 @@ function Library:CreateWindow(WindowInfo)
 
     Library.CornerRadius = WindowInfo.CornerRadius
     Library:SetNotifySide(WindowInfo.NotifySide)
+    if Library.IsMobile then
+        NotificationArea.Size = UDim2.new(0, math.min(300, math.max(100, ViewportSize.X - 12)), 1, -6)
+    end
     Library.ShowCustomCursor = WindowInfo.ShowCustomCursor
     Library.Scheme.Font = WindowInfo.Font
     Library.ToggleKeybind = WindowInfo.ToggleKeybind
@@ -11552,7 +11600,7 @@ function Library:CreateWindow(WindowInfo)
     end
 
     function Window:SetSidebarWidth(Width)
-        Width = math.clamp(Width, 48, MainFrame.Size.X.Offset - WindowInfo.MinContainerWidth - 1)
+        Width = math.clamp(Width, 48, math.max(48, MainFrame.Size.X.Offset - WindowInfo.MinContainerWidth - 1))
 
         DividerLine.Position = UDim2.fromOffset(Width, 0)
 
@@ -11620,6 +11668,9 @@ function Library:CreateWindow(WindowInfo)
         local TabContainer
         local TabLeft
         local TabRight
+        local function UseTwoColumns()
+            return not Library.IsMobile or MainFrame.Size.X.Offset >= 620
+        end
 
         Icon = Library:GetCustomIcon(Icon)
         do
@@ -11777,6 +11828,7 @@ function Library:CreateWindow(WindowInfo)
                     Parent = TabRight,
                 })
             end
+            TabRight.Visible = UseTwoColumns()
         end
 
         local Tab = {
@@ -11796,6 +11848,8 @@ function Library:CreateWindow(WindowInfo)
                 TabLeft,
                 TabRight,
             },
+            MobileRightBoxes = {},
+            MobileTwoColumns = UseTwoColumns(),
             WarningBox = {
                 IsNormal = false,
                 LockSize = false,
@@ -11951,6 +12005,27 @@ function Library:CreateWindow(WindowInfo)
 
         function Tab:RefreshSides()
             local Offset = WarningBoxHolder.Visible and WarningBox.Size.Y.Offset + 8 or 0
+            local TwoColumns = UseTwoColumns()
+            if Library.IsMobile and Tab.MobileTwoColumns ~= TwoColumns then
+                Tab.MobileTwoColumns = TwoColumns
+                task.defer(function()
+                    if Tab.Destroyed or Tab.MobileTwoColumns ~= TwoColumns then
+                        return
+                    end
+                    local Destination = TwoColumns and TabRight or TabLeft
+                    for _, Box in Tab.MobileRightBoxes do
+                        if Box.Parent and Box.Parent ~= Destination then
+                            Box.Parent = Destination
+                        end
+                    end
+                end)
+            end
+            TabRight.Visible = TwoColumns
+            if not TwoColumns then
+                TabLeft.Position = UDim2.fromOffset(0, Offset)
+                TabLeft.Size = UDim2.new(1, 0, 1, -Offset)
+                return
+            end
             for _, Side in Tab.Sides do
                 Side.Position = UDim2.new(Side.Position.X.Scale, 0, 0, Offset)
                 Side.Size = UDim2.new(0.5, -3, 1, -Offset)
@@ -12000,15 +12075,18 @@ function Library:CreateWindow(WindowInfo)
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 Size = UDim2.fromScale(1, 0),
-                Parent = if IsNested then ParentObj.Container else (Info.Side == 1 and TabLeft or TabRight),
+                Parent = if IsNested then ParentObj.Container else ((Info.Side == 1 or not UseTwoColumns()) and TabLeft or TabRight),
             })
+            if Library.IsMobile and not IsNested and Info.Side == 2 then
+                table.insert(Tab.MobileRightBoxes, BoxHolder)
+            end
             New("UIListLayout", {
-                Padding = UDim.new(0, 6),
+                Padding = UDim.new(0, Library.IsMobile and 4 or 6),
                 Parent = BoxHolder,
             })
             New("UIPadding", {
-                PaddingBottom = UDim.new(0, 4),
-                PaddingTop = UDim.new(0, 4),
+                PaddingBottom = UDim.new(0, Library.IsMobile and 2 or 4),
+                PaddingTop = UDim.new(0, Library.IsMobile and 2 or 4),
                 Parent = BoxHolder,
             })
 
@@ -12032,7 +12110,7 @@ function Library:CreateWindow(WindowInfo)
 
                 TabboxButtons = New("Frame", {
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(1, 0, 0, 34),
+                    Size = UDim2.new(1, 0, 0, Library.IsMobile and 44 or 34),
                     Parent = TabboxHolder,
                 })
                 New("UIListLayout", {
@@ -12089,7 +12167,7 @@ function Library:CreateWindow(WindowInfo)
                 local Button = New("TextButton", {
                     BackgroundColor3 = "MainColor",
                     BackgroundTransparency = 0,
-                    Size = UDim2.fromOffset(0, 34),
+                    Size = UDim2.fromOffset(0, Library.IsMobile and 44 or 34),
                     Text = "",
                     Parent = TabboxButtons,
                 })
@@ -12154,21 +12232,21 @@ function Library:CreateWindow(WindowInfo)
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     CanvasSize = UDim2.fromScale(0, 0),
-                    Position = UDim2.fromOffset(0, 35),
+                    Position = UDim2.fromOffset(0, Library.IsMobile and 45 or 35),
                     ScrollBarThickness = 0,
-                    Size = UDim2.new(1, 0, 1, -35),
+                    Size = UDim2.new(1, 0, 1, Library.IsMobile and -45 or -35),
                     Visible = false,
                     Parent = TabboxHolder,
                 })
                 local List = New("UIListLayout", {
-                    Padding = UDim.new(0, 8),
+                    Padding = UDim.new(0, Library.IsMobile and 2 or 8),
                     Parent = Container,
                 })
                 New("UIPadding", {
-                    PaddingBottom = UDim.new(0, 7),
-                    PaddingLeft = UDim.new(0, 7),
-                    PaddingRight = UDim.new(0, 7),
-                    PaddingTop = UDim.new(0, 7),
+                    PaddingBottom = UDim.new(0, Library.IsMobile and 4 or 7),
+                    PaddingLeft = UDim.new(0, Library.IsMobile and 4 or 7),
+                    PaddingRight = UDim.new(0, Library.IsMobile and 4 or 7),
+                    PaddingTop = UDim.new(0, Library.IsMobile and 4 or 7),
                     Parent = Container,
                 })
 
@@ -12233,12 +12311,12 @@ function Library:CreateWindow(WindowInfo)
                         return
                     end
 
-                    local ContentSize = (List.AbsoluteContentSize.Y / Library.DPIScale) + 14
+                    local ContentSize = (List.AbsoluteContentSize.Y / Library.DPIScale) + (Library.IsMobile and 8 or 14)
                     if Tabbox.PoppedOut then
-                        ContentSize = math.min(ContentSize, GetPopOutBodyMaxHeight(Tabbox, 35))
+                        ContentSize = math.min(ContentSize, GetPopOutBodyMaxHeight(Tabbox, Library.IsMobile and 45 or 35))
                     end
 
-                    TabboxHolder.Size = UDim2.new(1, 0, 0, ContentSize + 35)
+                    TabboxHolder.Size = UDim2.new(1, 0, 0, ContentSize + (Library.IsMobile and 45 or 35))
                     if IsNested then
                         ParentObj:Resize()
                     end
@@ -12379,15 +12457,18 @@ function Library:CreateWindow(WindowInfo)
                 AutomaticSize = Enum.AutomaticSize.Y,
                 BackgroundTransparency = 1,
                 Size = UDim2.fromScale(1, 0),
-                Parent = (Info.Side == 1) and TabLeft or TabRight,
+                Parent = (Info.Side == 1 or not UseTwoColumns()) and TabLeft or TabRight,
             })
+            if Library.IsMobile and Info.Side == 2 then
+                table.insert(Tab.MobileRightBoxes, BoxHolder)
+            end
             New("UIListLayout", {
-                Padding = UDim.new(0, 6),
+                Padding = UDim.new(0, Library.IsMobile and 4 or 6),
                 Parent = BoxHolder,
             })
             New("UIPadding", {
-                PaddingBottom = UDim.new(0, 4),
-                PaddingTop = UDim.new(0, 4),
+                PaddingBottom = UDim.new(0, Library.IsMobile and 2 or 4),
+                PaddingTop = UDim.new(0, Library.IsMobile and 2 or 4),
                 Parent = BoxHolder,
             })
 
@@ -12428,10 +12509,10 @@ function Library:CreateWindow(WindowInfo)
                     Parent = GroupboxHolder,
                 })
                 New("UIPadding", {
-                    PaddingBottom = UDim.new(0, 6),
+                    PaddingBottom = UDim.new(0, Library.IsMobile and 3 or 6),
                     PaddingLeft = UDim.new(0, 6),
                     PaddingRight = UDim.new(0, 6),
-                    PaddingTop = UDim.new(0, 6),
+                    PaddingTop = UDim.new(0, Library.IsMobile and 3 or 6),
                     Parent = GroupboxTop,
                 })
 
@@ -12459,10 +12540,10 @@ function Library:CreateWindow(WindowInfo)
                     Parent = TextsFrame,
                 })
                 New("UIPadding", {
-                    PaddingBottom = UDim.new(0, 3),
+                    PaddingBottom = UDim.new(0, Library.IsMobile and 1 or 3),
                     PaddingLeft = UDim.new(0, 6),
                     PaddingRight = UDim.new(0, 6),
-                    PaddingTop = UDim.new(0, 3),
+                    PaddingTop = UDim.new(0, Library.IsMobile and 1 or 3),
                     Parent = TextsFrame,
                 })
 
@@ -12524,14 +12605,14 @@ function Library:CreateWindow(WindowInfo)
                 })
 
                 GroupboxList = New("UIListLayout", {
-                    Padding = UDim.new(0, 8),
+                    Padding = UDim.new(0, Library.IsMobile and 2 or 8),
                     Parent = GroupboxContainer,
                 })
                 New("UIPadding", {
-                    PaddingBottom = UDim.new(0, 7),
-                    PaddingLeft = UDim.new(0, 7),
-                    PaddingRight = UDim.new(0, 7),
-                    PaddingTop = UDim.new(0, 7),
+                    PaddingBottom = UDim.new(0, Library.IsMobile and 4 or 7),
+                    PaddingLeft = UDim.new(0, Library.IsMobile and 4 or 7),
+                    PaddingRight = UDim.new(0, Library.IsMobile and 4 or 7),
+                    PaddingTop = UDim.new(0, Library.IsMobile and 4 or 7),
                     Parent = GroupboxContainer,
                 })
             end
@@ -12559,22 +12640,29 @@ function Library:CreateWindow(WindowInfo)
 
             local ResizeTween
             local CollapseArrowTween
+            local LastTargetSize
 
             function Groupbox:Resize()
-                if ResizeTween then
-                    StopTween(ResizeTween, true)
-                    ResizeTween = nil
-                end
-
                 local TopSize = (GroupboxTop.AbsoluteSize.Y / Library.DPIScale)
-                local ContainerSize = (GroupboxList.AbsoluteContentSize.Y / Library.DPIScale) + 14
+                local ContainerSize = (GroupboxList.AbsoluteContentSize.Y / Library.DPIScale) + (Library.IsMobile and 8 or 14)
                 if Groupbox.PoppedOut then
                     ContainerSize = math.min(ContainerSize, GetPopOutBodyMaxHeight(Groupbox, TopSize + 1))
                 end
 
                 local TargetSize = UDim2.new(1, 0, 0, if Groupbox.Collapsed then TopSize else (TopSize + 1 + ContainerSize))
-                GroupboxContainer.Size = UDim2.new(1, 0, 0, ContainerSize)
+                local targetContainerSize = UDim2.new(1, 0, 0, ContainerSize)
                 GroupboxLine.Visible = not Groupbox.Collapsed
+                if LastTargetSize == TargetSize and GroupboxContainer.Size == targetContainerSize then
+                    return
+                end
+                LastTargetSize = TargetSize
+                if ResizeTween then
+                    StopTween(ResizeTween, true)
+                    ResizeTween = nil
+                end
+                if GroupboxContainer.Size ~= targetContainerSize then
+                    GroupboxContainer.Size = targetContainerSize
+                end
 
                 if Library.Animations and Library.Animations.Groupbox then
                     local TweenInfo = Library.GroupboxTweenInfo or TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -12598,12 +12686,18 @@ function Library:CreateWindow(WindowInfo)
                 end
             end
 
+            local groupboxResizePending = false
             table.insert(Groupbox.Connections, GroupboxList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-                if Groupbox.Visible == false or Groupbox.Destroyed then
+                if Groupbox.Visible == false or Groupbox.Destroyed or groupboxResizePending then
                     return
                 end
-
-                Groupbox:Resize()
+                groupboxResizePending = true
+                task.defer(function()
+                    groupboxResizePending = false
+                    if Groupbox.Visible ~= false and not Groupbox.Destroyed then
+                        Groupbox:Resize()
+                    end
+                end)
             end))
 
             function Groupbox:SetDescription(Description: string | nil)
@@ -13507,6 +13601,7 @@ function Library:CreateWindow(WindowInfo)
             AutomaticSize = Enum.AutomaticSize.Y,
             Text = Info.Title,
             TextSize = 18,
+            TextWrapped = Library.IsMobile,
             TextColor3 = Info.TitleColor or "FontColor",
             TextXAlignment = Enum.TextXAlignment.Left,
             LayoutOrder = 2,
@@ -13586,8 +13681,9 @@ function Library:CreateWindow(WindowInfo)
         }
 
         function Dialog:Resize()
-            local MaxWidth = (MainFrame.AbsoluteSize.X / Library.DPIScale) * 0.75
-            local MinWidth = 400
+            local AvailableWidth = math.max(180, MainFrame.AbsoluteSize.X / Library.DPIScale - (Library.IsMobile and 24 or 0))
+            local MaxWidth = Library.IsMobile and AvailableWidth or AvailableWidth * 0.75
+            local MinWidth = math.min(400, MaxWidth)
 
             local TotalButtonWidth = 0
             local ButtonCount = 0
@@ -13605,7 +13701,7 @@ function Library:CreateWindow(WindowInfo)
                 TargetWidth = math.max(MinWidth, math.min(RequiredWidth, MaxWidth))
             end
 
-            DialogFrame.Size = UDim2.fromOffset(TargetWidth, 0)
+            DialogFrame.Size = UDim2.fromOffset(math.min(TargetWidth, MaxWidth), 0)
 
             local _DescX, DescY = Library:GetTextBounds(DescriptionLabel.Text, Library.Scheme.Font, 14, TargetWidth - 30)
             DescriptionLabel.Size = UDim2.new(1, 0, 0, DescY)
@@ -13694,7 +13790,7 @@ function Library:CreateWindow(WindowInfo)
 
             local ButtonContainer = New("Frame", {
                 BackgroundTransparency = 1,
-                Size = UDim2.fromOffset(0, 26),
+                Size = UDim2.fromOffset(0, Library.IsMobile and 40 or 26),
                 LayoutOrder = ButtonInfo.Order or 0,
                 ZIndex = 2,
                 Parent = ButtonsHolder,
@@ -13722,7 +13818,7 @@ function Library:CreateWindow(WindowInfo)
                 BackgroundColor3 = BtnColor,
                 BorderColor3 = BtnOutline,
                 BackgroundTransparency = WaitTime > 0 and 0.5 or 0,
-                Size = UDim2.fromOffset(0, 26),
+                Size = UDim2.fromOffset(0, Library.IsMobile and 40 or 26),
                 Text = "",
                 AutoButtonColor = false,
                 ZIndex = 2,
@@ -13756,14 +13852,15 @@ function Library:CreateWindow(WindowInfo)
                 Text = ButtonInfo.Title or ButtonIdx,
                 TextColor3 = TextColor,
                 TextTransparency = WaitTime > 0 and 0.5 or 0,
-                TextSize = 14,
+                TextSize = Library.IsMobile and 16 or 14,
                 ZIndex = 2,
                 Parent = TextBtn,
             })
 
             local LabelX, _ = Library:GetTextBounds(BtnLabel.Text, Library.Scheme.Font, 14, 250)
-            ButtonContainer.Size = UDim2.fromOffset(LabelX + 30, 26)
-            TextBtn.Size = UDim2.fromOffset(LabelX + 30, 26)
+            local ButtonWidth = Library.IsMobile and math.max(LabelX + 30, 88) or LabelX + 30
+            ButtonContainer.Size = UDim2.fromOffset(ButtonWidth, Library.IsMobile and 40 or 26)
+            TextBtn.Size = ButtonContainer.Size
 
             local ProgressBar
             if WaitTime > 0 then
@@ -14201,11 +14298,34 @@ function Library:CreateWindow(WindowInfo)
     if WindowInfo.EnableCompacting and WindowInfo.SidebarCompacted then
         Window:SetSidebarWidth(WindowInfo.SidebarCompactWidth)
     end
+    if Library.IsMobile then
+        Library:GiveSignal(Camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+            local Size = Camera.ViewportSize
+            local MaxWidth = math.max(1, Size.X - 24)
+            local MaxHeight = math.max(1, Size.Y - 24)
+            NotificationArea.Size = UDim2.new(0, math.min(300, math.max(100, Size.X - 12)), 1, -6)
+            RequestedSize = MobileWindowSize(Size)
+            MainFrame.Size = UDim2.fromOffset(
+                math.clamp(RequestedSize.X.Offset, math.min(Library.MinSize.X, MaxWidth), MaxWidth),
+                math.clamp(RequestedSize.Y.Offset, math.min(Library.MinSize.Y, MaxHeight), MaxHeight)
+            )
+            Window:SetSidebarWidth(WindowInfo.SidebarCompactWidth)
+            for _, Tab in Library.Tabs do
+                if Tab and Tab.RefreshSides then
+                    Tab:RefreshSides()
+                end
+            end
+            if WindowInfo.Center then
+                MainFrame.Position = UDim2.new(0.5, -MainFrame.Size.X.Offset / 2, 0.5, -MainFrame.Size.Y.Offset / 2)
+            end
+        end))
+    end
     if WindowInfo.AutoShow and not Library.ActiveLoading then
         task.spawn(Library.Toggle)
     end
 
     if Library.IsMobile then
+        local TopOffset = 54
         local ToggleButton = Library:AddDraggableButton("Toggle", function()
             Library:Toggle()
         end, true, true)
@@ -14217,16 +14337,16 @@ function Library:CreateWindow(WindowInfo)
 
         if WindowInfo.MobileButtonsSide == "Right" then
             ToggleButton.Button.AnchorPoint = Vector2.new(1, 0)
-            ToggleButton.Button.Position = UDim2.new(1, -6, 0, 6)
+            ToggleButton.Button.Position = UDim2.new(1, -6, 0, TopOffset)
 
             LockButton.Button.AnchorPoint = Vector2.new(1, 0)
-            LockButton.Button.Position = UDim2.new(1, -(ToggleButton.Button.Size.X.Offset + 12), 0, 6)
+            LockButton.Button.Position = UDim2.new(1, -(ToggleButton.Button.Size.X.Offset + 12), 0, TopOffset)
         else
             ToggleButton.Button.AnchorPoint = Vector2.new(0, 0)
-            ToggleButton.Button.Position = UDim2.fromOffset(6, 6)
+            ToggleButton.Button.Position = UDim2.fromOffset(6, TopOffset)
 
             LockButton.Button.AnchorPoint = Vector2.new(0, 0)
-            LockButton.Button.Position = UDim2.fromOffset(ToggleButton.Button.Size.X.Offset + 12, 6)
+            LockButton.Button.Position = UDim2.fromOffset(ToggleButton.Button.Size.X.Offset + 12, TopOffset)
         end
 
         if WindowInfo.ShowMobileButtons == false then
@@ -14583,7 +14703,10 @@ function Library:CreateLoading(LoadingInfo)
         Container = SidebarScrolling,
 
         Resize = function(self)
-            SidebarScrolling.CanvasSize = UDim2.fromOffset(0, SidebarList.AbsoluteContentSize.Y + 24)
+            local targetSize = UDim2.fromOffset(0, SidebarList.AbsoluteContentSize.Y + 24)
+            if SidebarScrolling.CanvasSize ~= targetSize then
+                SidebarScrolling.CanvasSize = targetSize
+            end
         end,
         Tab = {
             Elements = {},
@@ -14593,8 +14716,14 @@ function Library:CreateLoading(LoadingInfo)
         },
     }
 
+    local sidebarResizePending = false
     SidebarList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        SidebarObject:Resize()
+        if sidebarResizePending then return end
+        sidebarResizePending = true
+        task.defer(function()
+            sidebarResizePending = false
+            SidebarObject:Resize()
+        end)
     end)
 
     setmetatable(SidebarObject, BaseGroupbox)
@@ -15080,6 +15209,7 @@ getgenv().Library = Library
 return Library
 ]====]
 sources.ThemeManager = [====[
+local getgenv = getgenv or function() return _G end
 local cloneref = (cloneref or clonereference or function(instance: any)
     return instance
 end)
@@ -15090,10 +15220,18 @@ end)
 local HttpService: HttpService = cloneref(game:GetService("HttpService"))
 
 local isfolder, isfile, listfiles = isfolder, isfile, listfiles
-local isfolder_copy, isfile_copy, listfiles_copy = clonefunction(isfolder), clonefunction(isfile), clonefunction(listfiles)
+local function safeCloneFileFunction(func, fallback)
+    if type(func) ~= "function" then return fallback end
+    local ok, cloned = pcall(clonefunction, func)
+    return ok and type(cloned) == "function" and cloned or func
+end
+local isfolder_copy = safeCloneFileFunction(isfolder, function() return false end)
+local isfile_copy = safeCloneFileFunction(isfile, function() return false end)
+local listfiles_copy = safeCloneFileFunction(listfiles, function() return {} end)
 local isfolder_success, isfolder_error = pcall(function() return isfolder_copy("test" .. tostring(math.random(1000000, 9999999))) end)
 
-if isfolder_success == false or typeof(isfolder_error) ~= "boolean" then
+if type(isfolder) ~= "function" or type(isfile) ~= "function" or type(listfiles) ~= "function"
+    or isfolder_success == false or typeof(isfolder_error) ~= "boolean" then
     isfolder = function(folder)
         local success, data = pcall(isfolder_copy, folder)
         return (if success then data else false)
@@ -16238,10 +16376,18 @@ end)
 local HttpService: HttpService = cloneref(game:GetService("HttpService"))
 
 local isfolder, isfile, listfiles = isfolder, isfile, listfiles
-local isfolder_copy, isfile_copy, listfiles_copy = clonefunction(isfolder), clonefunction(isfile), clonefunction(listfiles)
+local function safeCloneFileFunction(func, fallback)
+    if type(func) ~= "function" then return fallback end
+    local ok, cloned = pcall(clonefunction, func)
+    return ok and type(cloned) == "function" and cloned or func
+end
+local isfolder_copy = safeCloneFileFunction(isfolder, function() return false end)
+local isfile_copy = safeCloneFileFunction(isfile, function() return false end)
+local listfiles_copy = safeCloneFileFunction(listfiles, function() return {} end)
 local isfolder_success, isfolder_error = pcall(function() return isfolder_copy("test" .. tostring(math.random(1000000, 9999999))) end)
 
-if isfolder_success == false or typeof(isfolder_error) ~= "boolean" then
+if type(isfolder) ~= "function" or type(isfile) ~= "function" or type(listfiles) ~= "function"
+    or isfolder_success == false or typeof(isfolder_error) ~= "boolean" then
     isfolder = function(folder)
         local success, data = pcall(isfolder_copy, folder)
         return (if success then data else false)
@@ -17340,6 +17486,7 @@ return Lucide
 ]====]
 sources.Main = [====[
 local requireModule, reloadPath, registerCleanup = ...
+local getgenv = getgenv or function() return _G end
 local cloneref = cloneref or clonereference or function(value) return value end
 local gethui = gethui or get_hidden_gui or function() return game:GetService("CoreGui") end
 do
@@ -17375,7 +17522,7 @@ do
 
 								fn17 = function(arg, arg2, arg3)
 									StarterGui:SetCore("SendNotification", {
-										Title = arg or "Respronance v1.1",
+										Title = arg or "Respronance v1.2.5",
 										Text = arg2 or "Notification",
 										Duration = arg3 or 5,
 										Icon = "rbxthumb://type=Asset&id=79102833765934&w=150&h=150",
@@ -17384,7 +17531,7 @@ do
 
 								placeId = game.PlaceId
 								if placeId ~= 6961824067 then
-									fn17("Respronance v1.1", "This game is not supported; couldn't start the script", 3)
+										fn17("Respronance v1.2.5", "This game is not supported; couldn't start the script", 3)
 									return
 								end
 
@@ -17410,7 +17557,7 @@ do
     |____|_  /_______  /_______  /\_______  /\____|__  /\____|__  /\____|__  /\______  /_______  /
             \/        \/        \/         \/         \/         \/         \/        \/        \/   ver
 
-    ]], "ver", "v1.1")
+    ]], "ver", "v1.2.5")
 
 									warn(v24)
 								end
@@ -17432,7 +17579,7 @@ do
 						end
 
 						if not lib3 then
-							fn17("Respronance v1.1", "Failed to load the UI Library! GitHub might be down/blocked by your ISP. Try using a VPN!", 5)
+							fn17("Respronance v1.2.5", "Failed to load the UI Library! GitHub might be down/blocked by your ISP. Try using a VPN!", 5)
 							getgenv().ResonanceRunning = false
 							return
 						end
@@ -17454,7 +17601,7 @@ do
 
 						do
 							local CoreGui = game:GetService("CoreGui")
-							VirtualInputManager = game:GetService("VirtualInputManager")
+							pcall(function() VirtualInputManager = game:GetService("VirtualInputManager") end)
 							TeleportService = game:GetService("TeleportService")
 							HttpService = game:GetService("HttpService")
 							terrain = workspace.Terrain
@@ -17499,7 +17646,14 @@ do
 							screenGui.Name = "RSC"
 							screenGui.ResetOnSpawn = false
 							screenGui.IgnoreGuiInset = true
-							screenGui.Parent = gethui()
+							local parentOk, guiParent = pcall(gethui)
+							local parented = parentOk and typeof(guiParent) == "Instance" and pcall(function() screenGui.Parent = guiParent end)
+							if not parented then
+								local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui", 5)
+								if playerGui then
+									screenGui.Parent = playerGui
+								end
+							end
 							highlight = Instance.new("Highlight")
 							highlight.Enabled = false
 							highlight.FillColor = Color3.fromRGB(255, 0, 0)
@@ -17562,7 +17716,7 @@ do
 							end
 
 							lib:Notify({
-								Title = arg2 or "Respronance v1.1",
+								Title = arg2 or "Respronance v1.2.5",
 								Description = arg,
 								Time = arg4 or 5,
 								SoundId = arg3 or n34,
@@ -19867,15 +20021,17 @@ end
 						return value ~= nil and value >= Enum.ConnectionError.DisconnectErrors.Value and value < Enum.ConnectionError.PlacelaunchErrors.Value
 					end
 
+					local mobileTapWarningShown = false
 					tbl12.Click = function()
 						if not lib.IsMobile then
-							if mouse1click then
+							if type(mouse1click) == "function" then
 								return mouse1click()
 							end
+							if type(mouse1press) ~= "function" then return false end
 							mouse1press()
 							task.wait()
 
-							if mouse1release then
+							if type(mouse1release) == "function" then
 								mouse1release()
 							end
 
@@ -19889,12 +20045,19 @@ end
 						end
 						local button = ContextActionService:GetButton("Grab")
 						if not button or not button.Visible then
-							return
+							return false
 						end
 						local n36 = button.AbsolutePosition + button.AbsoluteSize / 2
-						VirtualInputManager:SendTouchEvent(1, 0, n36.X, n36.Y)
-						RunService.RenderStepped:Wait()
-						VirtualInputManager:SendTouchEvent(1, 2, n36.X, n36.Y)
+						local ok = VirtualInputManager and pcall(function()
+							VirtualInputManager:SendTouchEvent(1, 0, n36.X, n36.Y)
+							RunService.RenderStepped:Wait()
+							VirtualInputManager:SendTouchEvent(1, 2, n36.X, n36.Y)
+						end)
+						if not ok and not mobileTapWarningShown then
+							mobileTapWarningShown = true
+							fn18("This executor cannot simulate the mobile Grab button.")
+						end
+						return not not ok
 					end
 
 					tbl12.TweenFOV = function(arg, arg2)
@@ -30518,7 +30681,7 @@ end
 			tbl12.UpdateServerHopButton()
 
 			local v22 = lib:Notify({
-				Title = "Respronance v1.1",
+				Title = "Respronance v1.2.5",
 				Description = "Attempting to serverhop..",
 				Persist = true,
 				SoundId = n34,
@@ -31013,6 +31176,64 @@ end
 			end
 		end
 
+		do
+			local recentKillAttempts = setmetatable({}, { __mode = "k" })
+
+			tbl12.KillByMethod = function(player)
+				local method = tbl9.TargetKillMethod or "Respronance"
+				if method == "Respronance" then
+					return tbl12.Kill(player)
+				end
+				if not player or player == localPlayer or tbl12.IsProtectedPlayer(player) then return end
+				local character, root, humanoid = tbl12.Char(player)
+				if not (character and root and humanoid and humanoid.Health > 0) then return end
+				if tbl12.GetMagnitude(workspace.SpawnLocation, root) >= 15000 then return end
+				local now = os.clock()
+				if now - (recentKillAttempts[character] or 0) < 1 then return end
+				recentKillAttempts[character] = now
+
+				if method == "BlainHub - Blob Grab" then
+					tbl14.Sit()
+					return tbl14.Kill(player)
+				end
+
+				if not tbl12.SNO(root) then return end
+				if not root.Parent or humanoid.Health <= 0 then
+					if root.Parent then tbl12.RNO(root) end
+					return
+				end
+				if method == "SuiseiHub - Kill Zone" then
+					if not tbl12.Teleport(root, CFrame.new(512, -85, 512)) then
+						tbl12.RNO(root)
+						return
+					end
+					root.AssemblyLinearVelocity = Vector3.new(0, -1000, 0)
+				elseif method == "Bloody V2 - Grab Burst" then
+					local velocity = Instance.new("BodyVelocity")
+					velocity.MaxForce = Vector3.new(1e7, 1e7, 1e7)
+					velocity.Velocity = Vector3.new(math.random(-200, 200), -500, math.random(-200, 200))
+					velocity.Parent = root
+					local spin = Instance.new("BodyAngularVelocity")
+					spin.MaxTorque = Vector3.new(1e7, 1e7, 1e7)
+					spin.AngularVelocity = Vector3.new(30, 40, 30)
+					spin.Parent = root
+					humanoid.BreakJointsOnDeath = false
+					humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+					task.delay(0.8, function()
+						velocity:Destroy()
+						spin:Destroy()
+					end)
+				else
+					tbl12.RNO(root)
+					return
+				end
+
+				task.delay(0.35, function()
+					if root.Parent then tbl12.RNO(root) end
+				end)
+			end
+		end
+
 		tbl12.ProcessPlayer = function(arg, arg2, arg3, arg4, arg5)
 			local function fn21(arg6, arg7)
 				tbl12.RunPlayerMethod(arg6, arg7, arg, arg2, arg5)
@@ -31087,7 +31308,7 @@ end
 			end
 
 			if targetMethods.Kill then
-				fn21("Kill", tbl12.Kill)
+				fn21("Kill", tbl12.KillByMethod)
 			end
 
 			if targetMethods.Void then
@@ -33124,6 +33345,127 @@ Escape Timer: %*]]
 		end)
 
 		do
+			local breakGeneration = 0
+			local serverPosition = CFrame.new(-272.2197265625, -7.350403785705566, 475.0108947753906)
+			local restoreActivePulse
+			local function isBreakEnabled(generation)
+				return not flag11 and tbl8.PCLDBreakV2 and breakGeneration == generation
+			end
+
+			local function stopPulse()
+				local restore = restoreActivePulse
+				restoreActivePulse = nil
+				if restore then
+					restore()
+				end
+			end
+
+			local function runPulse(character, generation)
+				if not isBreakEnabled(generation) or localPlayer.Character ~= character or restoreActivePulse then
+					return
+				end
+				local root = character:FindFirstChild("HumanoidRootPart") or character:WaitForChild("HumanoidRootPart", 3)
+				local humanoid = character:FindFirstChildOfClass("Humanoid") or character:WaitForChild("Humanoid", 3)
+				if not isBreakEnabled(generation) or localPlayer.Character ~= character or not root or not humanoid or humanoid.Health <= 0 then
+					return
+				end
+
+				local joints = {}
+				for _, descendant in ipairs(character:GetDescendants()) do
+					if descendant:IsA("Motor6D") and descendant.Part0 then
+						joints[descendant] = descendant.Part0
+					end
+				end
+				if not next(joints) then
+					fn18("This character has no Motor6D joints; v2.0 cannot run.", "PCLD Break v2.0")
+					if toggles.PCLDBreakV2 then
+						toggles.PCLDBreakV2:SetValue(false)
+					end
+					return
+				end
+
+				local originalRequiresNeck = humanoid.RequiresNeck
+				local velocityConnection
+			local restored = false
+			local function restoreThisPulse()
+				if restored then
+					return
+				end
+				restored = true
+					if velocityConnection then
+						velocityConnection:Disconnect()
+					end
+					for joint, part in pairs(joints) do
+						if joint.Parent and part.Parent then
+							pcall(function() joint.Part0 = part end)
+						end
+					end
+					if humanoid.Parent then
+						pcall(function() humanoid.RequiresNeck = originalRequiresNeck end)
+					end
+				end
+			restoreActivePulse = restoreThisPulse
+
+				local ok, err = pcall(function()
+					humanoid.RequiresNeck = false
+					for joint in pairs(joints) do
+						joint.Part0 = nil
+					end
+					root.CFrame = serverPosition
+					root.AssemblyLinearVelocity = Vector3.zero
+					root.AssemblyAngularVelocity = Vector3.zero
+					velocityConnection = RunService.Heartbeat:Connect(function()
+						if root.Parent then
+							root.AssemblyLinearVelocity = Vector3.zero
+							root.AssemblyAngularVelocity = Vector3.zero
+						end
+					end)
+					task.wait(0.12)
+				end)
+			if restoreActivePulse == restoreThisPulse then
+				stopPulse()
+			else
+				restoreThisPulse()
+			end
+			if not ok then
+				warn("[Respronance] PCLD Break v2.0 failed: " .. tostring(err))
+				fn18("Joint pulse failed; character joints were restored.", "PCLD Break v2.0")
+				if isBreakEnabled(generation) and toggles.PCLDBreakV2 and toggles.PCLDBreakV2.Value then
+					toggles.PCLDBreakV2:SetValue(false)
+				end
+			elseif isBreakEnabled(generation) and localPlayer.Character == character then
+				fn18("PCLD Break v2.0 complete. Exit using Y or noclip.", "PCLD Break v2.0")
+			end
+			end
+
+			lib:GiveSignal(localPlayer.CharacterAdded:Connect(function(character)
+				if not tbl8.PCLDBreakV2 then
+					return
+				end
+				local generation = breakGeneration
+				task.delay(0.25, function()
+					runPulse(character, generation)
+				end)
+			end))
+
+			tbl12.SetPCLDBreakV2 = function(enabled)
+				breakGeneration += 1
+				tbl8.PCLDBreakV2 = enabled and not flag11
+				if not tbl8.PCLDBreakV2 then
+					stopPulse()
+					return
+				end
+				local generation = breakGeneration
+				task.spawn(function()
+					local character = localPlayer.Character
+					if character then
+						runPulse(character, generation)
+					end
+				end)
+			end
+		end
+
+		do
 			local flag12 = false
 
 			task.delay(2.5, function()
@@ -33511,19 +33853,7 @@ Escape Timer: %*]]
 		end)
 
 		task.spawn(function()
-			local tbl16 = {}
-			local handle = workspace.Slots:GetChildren()[1].SlotHandle.Handle
-			local handle2 = workspace.Slots:GetChildren()[2].SlotHandle.Handle
-			local handle3 = workspace.Slots:GetChildren()[3].SlotHandle.Handle
-			local handle4 = workspace.Slots:GetChildren()[4].SlotHandle.Handle
-			local handle5 = workspace.Slots:GetChildren()[5].SlotHandle.Handle
-			tbl16[1] = handle
-			tbl16[2] = handle2
-			tbl16[3] = handle3
-			tbl16[4] = handle4
-			tbl16[5] = handle5
-			local timeText = workspace.Slots:GetChildren()[5].Screen.SlotGui.TimeLeftFrame.TimeText
-			local coinAmount = workspace.Slots:GetChildren()[5].Screen.SlotGui.CoinsFrame.CoinAmount
+			local lastAttempt = setmetatable({}, { __mode = "k" })
 
 			while task.wait(0.5) do
 				if flag11 then
@@ -33533,36 +33863,37 @@ Escape Timer: %*]]
 				if not tbl8.AutoSlot and not tbl12.WaitForRuntimeToggle("AutoSlot") then
 					return
 				end
-				local v22, v23, v24 = tbl12.Char()
+				local slots = workspace:FindFirstChild("Slots")
+				local _, root, humanoid = tbl12.Char()
+				if not (slots and root and humanoid and humanoid.Health > 0) then
+					continue
+				end
 
-				if timeText.Text == "0:00" and v23 and v24 and v24.Health > 0 then
-					for i = 1, #tbl16 do
-						if tbl8.AutoSlot then
-							if tbl12.SNO(tbl16[i]) then
-								task.wait(1)
-
-								if timeText.Text ~= "0:00" then
-									fn18("Rolled the casino and got: " .. string.sub(tbl16[i].Parent.Parent.Screen.SlotGui.CoinsFrame.CoinAmount.Text, -3) .. " Coins", "Auto Slots")
-									break
-								else
-									continue
-								end
-							else
-								continue
-							end
-						end
-
+				for _, slot in ipairs(slots:GetChildren()) do
+					if flag11 or not tbl8.AutoSlot then
 						break
 					end
-
-					task.wait(1)
-
-					if timeText.Text == "0:00" then
-						fn18("No available lottery found, to farm coins switch server or retoggle", "Auto Slots")
-
-						repeat
-							task.wait()
-						until not tbl8.AutoSlot
+					local slotHandle = slot:FindFirstChild("SlotHandle")
+					local handle = slotHandle and slotHandle:FindFirstChild("Handle")
+					local screen = slot:FindFirstChild("Screen")
+					local slotGui = screen and screen:FindFirstChild("SlotGui")
+					local timeFrame = slotGui and slotGui:FindFirstChild("TimeLeftFrame")
+					local timeText = timeFrame and timeFrame:FindFirstChild("TimeText")
+					if not (handle and handle:IsA("BasePart") and timeText and timeText:IsA("TextLabel") and timeText.Text == "0:00") then
+						continue
+					end
+					local now = os.clock()
+					if now - (lastAttempt[handle] or -math.huge) < 3 then
+						continue
+					end
+					lastAttempt[handle] = now
+					local ok, owned = pcall(tbl12.SNO, handle)
+					if ok and owned and tbl8.AutoSlot and not flag11 then
+						task.wait(0.8)
+						if timeText.Parent and timeText.Text ~= "0:00" then
+							fn18("Casino claimed.", "Coin Farm")
+							break
+						end
 					end
 				end
 			end
@@ -34680,12 +35011,12 @@ Escape Timer: %*]]
 		local resonanceLogo = "rbxthumb://type=Asset&id=79102833765934&w=150&h=150"
 
 		v19 = lib:CreateWindow({
-			Title = "<b>Respronance v1.1</b>",
-			Footer = "<b>Respronance v1.1 | FTAP</b>",
+			Title = "<b>Respronance v1.2.5</b>",
+			Footer = "<b>Respronance v1.2.5 | FTAP</b>",
 			ToggleKeybind = Enum.KeyCode.RightShift,
 			Center = true,
 			AutoShow = true,
-			EnableSidebarResize = true,
+			EnableSidebarResize = not lib.IsMobile,
 			Icon = resonanceLogo,
 			IconSize = UDim2.fromOffset(32, 32),
 			CornerRadius = 6,
@@ -34694,7 +35025,7 @@ Escape Timer: %*]]
 				ToggleWindow = false,
 				TabSwitch = true,
 				Dropdown = true,
-				Groupbox = true,
+				Groupbox = not lib.IsMobile,
 				KeyPicker = true,
 			},
 			TabSwipeFrom = "Auto",
@@ -34763,7 +35094,7 @@ Escape Timer: %*]]
 			label.Position = UDim2.fromOffset(viewportSize.X * 0.5, viewportSize.Y * 0.8)
 		end
 
-		Watermark = lib:AddDraggableLabel("Respronance v1.1", resonanceLogo)
+		Watermark = lib:AddDraggableLabel("Respronance v1.2.5", resonanceLogo)
 		Watermark:SetVisible(true)
 
 		task.spawn(function()
@@ -34771,13 +35102,11 @@ Escape Timer: %*]]
 				if flag11 then
 					return
 				end
-				local v22 = Watermark
-				local setText = v22.SetText
-				local v23 = v22
-				local floor = math.floor
-				local dataPing = Stats2.Network.ServerStatsItem["Data Ping"]
-				local getValue = dataPing.GetValue
-				setText(v23, ("Respronance v1.1 | %s fps | %s ms"):format( math.floor(Stats2.Workspace.Heartbeat:GetValue()), floor(getValue(dataPing))))
+				local ok, label = pcall(function()
+					local ping = Stats2.Network.ServerStatsItem["Data Ping"]
+					return ("Respronance v1.2.5 | %s fps | %s ms"):format(math.floor(Stats2.Workspace.Heartbeat:GetValue()), math.floor(ping:GetValue()))
+				end)
+				Watermark:SetText(ok and label or "Respronance v1.2.5")
 				task.wait(1)
 			end
 		end)
@@ -34848,15 +35177,15 @@ Escape Timer: %*]]
 		end
 		Greetings:AddLabel({ Text = ("%s, <b>%s</b> "):format(greeting, localPlayer.DisplayName), DoesWrap = true })
 		Greetings:AddDivider()
-		Greetings:AddLabel({ Text = "Welcome to <b><font color=\"#ffffff\">Respronance v1.1</font></b>", DoesWrap = true })
+		Greetings:AddLabel({ Text = "Welcome to <b><font color=\"#ffffff\">Respronance v1.2.5</font></b>", DoesWrap = true })
 		Greetings:AddLabel({ Text = "Maintained and developed by: <font color=\"#baa4ff\">Tuff</font>", DoesWrap = true })
-		Greetings:AddLabel({ Text = "Welcome to Respronance v1.1, free and open source!", DoesWrap = true })
+		Greetings:AddLabel({ Text = "Welcome to Respronance v1.2.5, free and open source!", DoesWrap = true })
 	end
 
 		do
 			local Statistics = tbl15.Home:AddRightGroupbox("Statistics", "chart-no-axes-combined")
 			Statistics:AddLabel("CurrentTime", { Text = "Current time: 00:00", DoesWrap = true })
-			Statistics:AddLabel("VerLabel", { Text = ("Current script version: <b>%*</b>"):format("V1.1"), DoesWrap = true })
+			Statistics:AddLabel("VerLabel", { Text = ("Current script version: <b>%*</b>"):format("v1.2.5"), DoesWrap = true })
 			Statistics:AddLabel("TogglesCurrentlyOn", { Text = "Toggles currently enabled: 0", DoesWrap = true })
 			Statistics:AddDivider("Server Statistics")
 			Statistics:AddLabel("Game name: <b>Fling Things and People</b>")
@@ -35223,6 +35552,58 @@ Escape Timer: %*]]
 							end
 						end
 					end)
+				end,
+			})
+		end
+
+		do
+			local TeleportPlayerTabs = tbl15.Player:AddRightTabbox("Player Teleport")
+			local TeleportPlayerTab = TeleportPlayerTabs:AddTab("TP to player", "users")
+			local targetDropdown = TeleportPlayerTab:AddDropdown("InstantTeleportPlayer", {
+				SpecialType = "Player",
+				ExcludeLocalPlayer = true,
+				Default = nil,
+				Multi = false,
+				AllowNull = true,
+				Searchable = true,
+				Text = "Player",
+				FormatListValue = tbl12.FormatPlayer,
+				FormatDisplayValue = tbl12.FormatPlayer,
+				EnablePlayerImages = true,
+			})
+			lib:GiveSignal(Players.PlayerRemoving:Connect(function(leavingPlayer)
+				local remainingPlayers = {}
+				for _, player in ipairs(Players:GetPlayers()) do
+					if player ~= localPlayer and player ~= leavingPlayer then
+						table.insert(remainingPlayers, player)
+					end
+				end
+				targetDropdown:SetValues(remainingPlayers)
+			end))
+
+			TeleportPlayerTab:AddButton({
+				Text = "TP to player",
+				Func = function()
+					local target = targetDropdown.Value
+					if typeof(target) ~= "Instance" or not target:IsA("Player") or target == localPlayer or target.Parent ~= Players then
+						fn18("Select a player who is still in the server.")
+						return
+					end
+
+					local _, ownRoot = tbl12.Char()
+					local targetCharacter, targetRoot = tbl12.Char(target)
+					if not ownRoot or not ownRoot.Parent then
+						fn18("Your character is not ready yet.")
+						return
+					end
+					if not targetCharacter or not targetRoot or not targetRoot:IsDescendantOf(targetCharacter) then
+						fn18("That player's character is not ready yet.")
+						return
+					end
+
+					if not tbl12.Teleport(ownRoot, targetRoot.CFrame * CFrame.new(0, 0, 3)) then
+						fn18("Could not teleport to that player.")
+					end
 				end,
 			})
 		end
@@ -35989,7 +36370,22 @@ Escape Timer: %*]]
 			Default = false,
 			Tooltip = "Helps resist kicks.",
 			Callback = function(arg)
+				if arg and toggles.PCLDBreakV2 and toggles.PCLDBreakV2.Value then
+					toggles.PCLDBreakV2:SetValue(false)
+				end
 				tbl12.SetRuntimeToggle("AntiKick2", arg)
+			end,
+		})
+
+		Antis:AddToggle("PCLDBreakV2", {
+			Text = "PCLD Break v2.0",
+			Default = false,
+			Tooltip = "V2 PCLD break",
+			Callback = function(enabled)
+				if enabled and toggles.AntiKick2 and toggles.AntiKick2.Value then
+					toggles.AntiKick2:SetValue(false)
+				end
+				tbl12.SetPCLDBreakV2(enabled)
 			end,
 		})
 
@@ -36733,6 +37129,19 @@ Escape Timer: %*]]
 			end,
 		})
 
+		local killOptions = v20:AddDependencyBox()
+		killOptions:SetupDependencies({ { options.MethodSettingsTargets, "Kill" } })
+		killOptions:AddDivider("Select Kill Method")
+		killOptions:AddDropdown("TargetKillMethod", {
+			Values = { "Respronance", "SuiseiHub - Kill Zone", "Bloody V2 - Grab Burst", "BlainHub - Blob Grab" },
+			Multi = false,
+			Default = "Respronance",
+			Text = "Select Kill Method",
+			Callback = function(method)
+				tbl9.TargetKillMethod = method
+			end,
+		})
+
 		local v22 = v20:AddDependencyBox()
 		v22:SetupDependencies({ { options.MethodSettingsTargets, "Remove Gucci" } })
 		v22:AddDivider("Remove-Gucci Settings")
@@ -37418,7 +37827,7 @@ Escape Timer: %*]]
 					local radius = index == 1 and 0 or 8
 					local point = spawn.Position + Vector3.new(math.cos(angle) * radius, 2, math.sin(angle) * radius)
 					tbl12.ExplodeMissile(point, method, 1)
-					if index < count then task.wait(0.12) end
+					if not autoRun and index < count then task.wait(0.12) end
 				end
 			end)
 			bombSpawnBusy = false
@@ -37448,7 +37857,7 @@ Escape Timer: %*]]
 							if toggles.AutoBombSpawn then toggles.AutoBombSpawn:SetValue(false) end
 							break
 						end
-						task.wait(ran and 3 or 0.2)
+						task.wait()
 					end
 				end)
 			end,
@@ -37652,6 +38061,7 @@ Escape Timer: %*]]
 
 		local function stopBuild()
 			active.running = false
+			active.planKind = nil
 			active.generation += 1
 			if active.connection then
 				active.connection:Disconnect()
@@ -37683,16 +38093,34 @@ Escape Timer: %*]]
 		end
 
 		local function hasControl(grabPart, movePart)
+			local owner = grabPart and grabPart:FindFirstChild("PartOwner")
 			return grabPart and grabPart.Parent and movePart and movePart.Parent
+				and (not owner or not owner:IsA("StringValue") or owner.Value == "" or owner.Value == localPlayer.Name)
 				and tbl12.IsNetworkOwner(movePart)
 		end
 
+		local function requestToyOwnership(grabPart, movePart)
+			local _, root = tbl12.Char()
+			if not root then return end
+			local origin = root.Position + Vector3.new(0, 1.593, 0)
+			for _, part in ipairs({ grabPart, movePart }) do
+				if part and part.Parent and part:IsA("BasePart") and not part.Anchored then
+					if (origin - part.Position).Magnitude > 0.01 then
+						pcall(tbl11.SetNetworkOwner.FireServer, tbl11.SetNetworkOwner, part, CFrame.lookAt(origin, part.Position))
+					end
+				end
+		end
+		end
+
 		local function toyParts(toy)
-			local grabPart = toy:FindFirstChild("SoundPart", true) or toy.PrimaryPart or toy:FindFirstChildWhichIsA("BasePart", true)
-			local primary = toy.PrimaryPart or grabPart
-			local movePart = primary and (primary.AssemblyRootPart or primary)
+			local preferredName = toy.Name == "FireworkSparkler" and "Stick" or "SoundPart"
+			local preferred = toy:FindFirstChild(preferredName, true)
+			local grabPart = (preferred and preferred:IsA("BasePart") and preferred)
+				or toy.PrimaryPart or toy:FindFirstChildWhichIsA("BasePart", true)
+			local movePart = grabPart and (grabPart.AssemblyRootPart or grabPart)
 			return grabPart, movePart
 		end
+
 
 		local function findAvailableToy(toyName, used, maxDistance)
 			local inventory = workspace:FindFirstChild(localPlayer.Name .. "SpawnedInToys")
@@ -37795,36 +38223,45 @@ Escape Timer: %*]]
 			end
 			if not grabPart or not grabPart:IsA("BasePart") or not movePart then return nil, "Toy has no movable part." end
 			if movePart.Anchored then return nil, toy.Name .. " is anchored and cannot follow you." end
-			local deadline = os.clock() + (useOwnershipRoutine and 5 or 2.5)
+			local deadline = os.clock() + (useOwnershipRoutine and 9 or 4)
 			local stillBuilding = function()
 				return active.running and active.generation == generation and toy.Parent ~= nil
 			end
 			local ownedSince
+			local nextOwnershipRequest = 0
+			local nextGrab = os.clock() + 0.25
+			local nextSNO = os.clock() + 0.6
 			while active.running and active.generation == generation and not flag11 and grabPart.Parent and os.clock() < deadline do
+				local now = os.clock()
 				if hasControl(grabPart, movePart) then
-					ownedSince = ownedSince or os.clock()
-					if not useOwnershipRoutine or os.clock() - ownedSince >= 0.45 then return movePart end
+					ownedSince = ownedSince or now
+					if not useOwnershipRoutine or now - ownedSince >= 0.25 then return movePart end
 				else
 					ownedSince = nil
 				end
 				local _, root = tbl12.Char()
 				if not root then return nil, "Character is not ready." end
 				if (root.Position - grabPart.Position).Magnitude > 30 then return nil, toy.Name .. " is more than 30 studs away." end
-				if useOwnershipRoutine and not tbl7.States.Owning and not tbl12.IsPartOwner(grabPart) then
-					pcall(tbl12.SNO, grabPart, 0.8, stillBuilding)
-					if movePart ~= grabPart and not hasControl(grabPart, movePart) and stillBuilding() then
-						pcall(tbl12.SNO, movePart, 0.8, stillBuilding)
-					end
+				if now >= nextOwnershipRequest and not hasControl(grabPart, movePart) then
+					requestToyOwnership(grabPart, movePart)
+					nextOwnershipRequest = now + 0.4
 				end
-				if not hasControl(grabPart, movePart) or useOwnershipRoutine and not tbl12.IsPartOwner(grabPart) then
+				if useOwnershipRoutine and now >= nextSNO and not tbl7.States.Owning and not hasControl(grabPart, movePart) then
+					nextSNO = now + 1.4
+					pcall(tbl12.SNO, grabPart, 0.7, stillBuilding)
+					if movePart ~= grabPart and not hasControl(grabPart, movePart) and stillBuilding() then
+						pcall(tbl12.SNO, movePart, 0.7, stillBuilding)
+					end
+				elseif now >= nextGrab and not hasControl(grabPart, movePart) then
 					pcall(tbl12.Grab, movePart)
 					if movePart ~= grabPart then pcall(tbl12.Grab, grabPart) end
+					nextGrab = now + 0.35
 				end
-				task.wait(0.15)
+				task.wait(0.1)
 			end
-			if ownedSince and hasControl(grabPart, movePart) and os.clock() - ownedSince >= 0.45 then return movePart end
+			if ownedSince and hasControl(grabPart, movePart) and os.clock() - ownedSince >= 0.25 then return movePart end
 			if not stillBuilding() then return nil, "Build stopped." end
-			return nil, "FTAP kept physics ownership of " .. toy.Name .. ". The spawned toy cannot follow you in this server."
+			return nil, "FTAP did not grant physics control of " .. toy.Name .. " after retries. Move nearer to the toy and try again."
 		end
 
 		local function flatRootFrame(root)
@@ -37949,13 +38386,18 @@ Escape Timer: %*]]
 			if item.recovering then return end
 			item.recovering = true
 			task.spawn(function()
-				local deadline = os.clock() + 6
+				local deadline = os.clock() + 8
+				local nextOwnershipRequest = 0
 				local stillBuilding = function()
 					return active.running and active.generation == generation and item.toy.Parent ~= nil
 				end
 				while stillBuilding() and not flag11 and not hasControl(item.grabPart, item.part) and os.clock() < deadline do
 					local _, root = tbl12.Char()
 					if root and item.grabPart.Parent and (root.Position - item.grabPart.Position).Magnitude < 29 then
+						if os.clock() >= nextOwnershipRequest then
+							requestToyOwnership(item.grabPart, item.part)
+							nextOwnershipRequest = os.clock() + 0.4
+						end
 						if not tbl7.States.Owning and not tbl12.IsPartOwner(item.grabPart) then
 							pcall(tbl12.SNO, item.grabPart, 0.65, stillBuilding)
 						end
@@ -37985,6 +38427,7 @@ Escape Timer: %*]]
 			stopBuild()
 			if not plan or #plan.entries == 0 then notify("Nothing to build.", 5); return end
 			active.running = true
+			active.planKind = plan.kind
 			local generation = active.generation
 			if plan.kind == "stroke_text" then
 				notify(("Building %s: using up to %d nearby toys and spawning %d missing toys..."):format(label, plan.existingCount, plan.spawnCount), 5)
@@ -38070,26 +38513,46 @@ Escape Timer: %*]]
 					if plan.kind == "stroke_text" and toyName == "FoodCoconut" then
 						pcall(tbl12.BreakHoldable, toy)
 					end
+					local preCollisionState = {}
+					if plan.kind == "stroke_text" then
+						for _, descendant in ipairs(toy:GetDescendants()) do
+							if descendant:IsA("BasePart") then
+								if not spawnedByMod then
+									preCollisionState[descendant] = { descendant.CanCollide, descendant.CanTouch }
+								end
+								descendant.CanCollide = false
+								descendant.CanTouch = false
+							end
+						end
+					end
 					if not part or plan.kind == "stroke_text" then
 						part, ownershipReason = acquirePart(toy, generation, plan.kind == "stroke_text")
 					end
 					if not active.running or active.generation ~= generation or flag11 then
 						tbl7.ToyAuraReserved[toy] = nil
 						if spawnedByMod then tbl12.DestroyToy(toy) end
+						for collisionPart, state in pairs(preCollisionState) do
+							if collisionPart.Parent then collisionPart.CanCollide = state[1]; collisionPart.CanTouch = state[2] end
+						end
 						return
 					end
 					if not part then
 						tbl7.ToyAuraReserved[toy] = nil
 						if spawnedByMod then tbl12.DestroyToy(toy) end
+						for collisionPart, state in pairs(preCollisionState) do
+							if collisionPart.Parent then collisionPart.CanCollide = state[1]; collisionPart.CanTouch = state[2] end
+						end
 						failBuild(ownershipReason or ("Could not control " .. toyName .. "."))
 						return
 					end
 					used[toy] = true
-					local collisionState = {}
+					local collisionState = preCollisionState
 					local collisionConnections = {}
 					for _, descendant in ipairs(toy:GetDescendants()) do
 						if descendant:IsA("BasePart") then
-							if not spawnedByMod then collisionState[descendant] = { descendant.CanCollide, descendant.CanTouch } end
+							if not spawnedByMod and not collisionState[descendant] then
+								collisionState[descendant] = { descendant.CanCollide, descendant.CanTouch }
+							end
 							descendant.CanCollide = false
 							descendant.CanTouch = false
 							local collisionPart = descendant
@@ -38280,27 +38743,20 @@ Escape Timer: %*]]
 		end
 
 		local presets = {
-			{ "canopy", "Orbiting Pallet Canopy", 4 },
-			{ "wings", "Pallet Wings", 6 },
-			{ "fan", "Pallet Tail Fan", 7 },
-			{ "halo", "Orbiting Cube Halo", 10 },
 			{ "heart", "Cube Heart", 12 },
 			{ "portal", "Cube Portal", 12 },
-			{ "helix", "Cube Double Helix", 16 },
-			{ "constellation", "Rotating Cube Corners", 8 },
-			{ "bigdice", "Big Dice Crown", 4 },
-			{ "domino", "Numbered Dice Wall", 6 },
-			{ "glass", "Glass Box Orbit", 6 },
-			{ "wave", "Dice Ribbon Wave", 10 },
-			{ "comet", "Single Cube Comet", 1 },
-			{ "sentries", "Cube Sentries", 2 },
 		}
 		for _, preset in ipairs(presets) do
 			local kind, label, count = preset[1], preset[2], preset[3]
-			ToyBuilds:AddButton({ Text = label .. " (" .. count .. ")", Func = function() startBuild(makePlan(kind), label) end })
+			ToyBuilds:AddButton({ Text = label .. " (" .. count .. ")", Func = function()
+				if active.running and active.planKind == kind then
+					stopBuild()
+					notify(label .. " removed.", 3)
+				else
+					startBuild(makePlan(kind), label)
+				end
+			end })
 		end
-		ToyBuilds:AddButton({ Text = "Stop and remove build", Func = function() stopBuild(); notify("Build removed.", 3) end })
-		ToyBuilds:AddLabel("One real-toy build at a time. Cubes need server ownership.", true)
 		ToyText:AddInput("ToyModCubeText", {
 			Text = "Floating word or phrase",
 			Default = "HELLO",
@@ -38733,7 +39189,7 @@ Escape Timer: %*]]
 				end
 
 				local v24 = lib:Notify({
-					Title = "Respronance v1.1",
+					Title = "Respronance v1.2.5",
 					Description = "Destroyed 0/" .. #tbl16 .. " toys",
 					Persist = true,
 					SoundId = n34,
@@ -39006,8 +39462,8 @@ Escape Timer: %*]]
 			end
 		end))
 
-		local MapTabs = tbl15.Visual:AddRightTabbox("Map Reskin (BETA)")
-		local MapTab = MapTabs:AddTab("Map Reskin", "map")
+		local MapTabs = tbl15.Visual:AddRightTabbox("Map Reskin")
+		local MapTab = MapTabs:AddTab("Map Reskin BETA", "map")
 		local mapThemeNames = {
 			"Original", "Neon Night", "Frosted", "Desert Bronze", "Monochrome",
 			"Cyberpunk", "Volcanic", "Forest", "Candy", "Oceanic", "Royal Gold", "Custom",
@@ -39375,9 +39831,6 @@ Escape Timer: %*]]
 			end
 		end
 
-		MapTab:AddLabel("Client-only map theme. Other players keep the original map.", true)
-		MapTab:AddLabel("Themes force base materials on every map part while active.", true)
-		MapTab:AddLabel("Original PBR, mesh, and texture assets restore when disabled.", true)
 		MapTab:AddToggle("VisualMapReskinT", {
 			Text = "Map Reskin",
 			Default = false,
@@ -39413,7 +39866,6 @@ Escape Timer: %*]]
 				refreshMapReskin()
 			end,
 		})
-		MapTab:AddLabel("Custom colors are used when Theme is set to Custom.", true)
 		MapTab:AddLabel("Ground color"):AddColorPicker("VisualMapGroundColor", {
 			Default = customMapColors.Ground,
 			Title = "Ground color",
@@ -39468,6 +39920,118 @@ Escape Timer: %*]]
 			end)
 		end))
 		lib:OnUnload(restoreMapReskin)
+
+		local HighlightTabs = tbl15.Visual:AddRightTabbox("Player Highlights")
+		local HighlightTab = HighlightTabs:AddTab("Highlight Players", "users")
+		local highlightPlayersEnabled = false
+		local highlightFriendsOnly = false
+		local highlightGeneration = 0
+		local playerHighlights = {}
+		local playerHighlightSerials = {}
+
+		local function removePlayerHighlight(player)
+			local highlight = playerHighlights[player]
+			if highlight then
+				playerHighlights[player] = nil
+				highlight:Destroy()
+			end
+		end
+
+		local function updatePlayerHighlight(player)
+			if player == localPlayer then return end
+			playerHighlightSerials[player] = (playerHighlightSerials[player] or 0) + 1
+			local serial = playerHighlightSerials[player]
+			local generation = highlightGeneration
+			local character = player.Character
+			if not highlightPlayersEnabled or not character then
+				removePlayerHighlight(player)
+				return
+			end
+			task.spawn(function()
+				local friend = false
+				if highlightFriendsOnly then
+					local ok, result = pcall(function()
+						return localPlayer:IsFriendsWithAsync(player.UserId)
+					end)
+					friend = ok and result == true
+				end
+				if generation ~= highlightGeneration or serial ~= playerHighlightSerials[player]
+					or not highlightPlayersEnabled or player.Parent ~= Players or player.Character ~= character then
+					return
+				end
+				if highlightFriendsOnly and not friend then
+					removePlayerHighlight(player)
+					return
+				end
+				removePlayerHighlight(player)
+				local highlight = Instance.new("Highlight")
+				highlight.Name = "RespronancePlayerHighlight"
+				highlight.Adornee = character
+				highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				highlight.FillColor = friend and Color3.fromRGB(75, 230, 145) or Color3.fromRGB(80, 200, 255)
+				highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+				highlight.FillTransparency = 0.7
+				highlight.OutlineTransparency = 0
+				highlight.Parent = character
+				playerHighlights[player] = highlight
+			end)
+		end
+
+		local function refreshPlayerHighlights()
+			highlightGeneration += 1
+			for _, highlight in playerHighlights do
+				highlight:Destroy()
+			end
+			table.clear(playerHighlights)
+			if not highlightPlayersEnabled then return end
+			for _, player in Players:GetPlayers() do
+				updatePlayerHighlight(player)
+			end
+		end
+
+		local function watchHighlightPlayer(player)
+			if player == localPlayer then return end
+			lib:GiveSignal(player.CharacterAdded:Connect(function()
+				updatePlayerHighlight(player)
+			end))
+			lib:GiveSignal(player.CharacterRemoving:Connect(function()
+				playerHighlightSerials[player] = (playerHighlightSerials[player] or 0) + 1
+				removePlayerHighlight(player)
+			end))
+			updatePlayerHighlight(player)
+		end
+
+		lib:GiveSignal(Players.PlayerAdded:Connect(watchHighlightPlayer))
+		lib:GiveSignal(Players.PlayerRemoving:Connect(function(player)
+			playerHighlightSerials[player] = nil
+			removePlayerHighlight(player)
+		end))
+		for _, player in Players:GetPlayers() do watchHighlightPlayer(player) end
+		lib:OnUnload(function()
+			highlightPlayersEnabled = false
+			refreshPlayerHighlights()
+		end)
+
+		HighlightTab:AddToggle("VisualHighlightPlayers", {
+			Text = "Highlight Players",
+			Default = false,
+			Callback = function(enabled)
+				highlightPlayersEnabled = enabled
+				refreshPlayerHighlights()
+			end,
+		})
+		HighlightTab:AddToggle("VisualHighlightFriendsOnly", {
+			Text = "Highlight Friends Only",
+			Default = false,
+			Callback = function(enabled)
+				highlightFriendsOnly = enabled
+				if enabled and not highlightPlayersEnabled and toggles.VisualHighlightPlayers then
+					toggles.VisualHighlightPlayers:SetValue(true)
+				else
+					refreshPlayerHighlights()
+				end
+			end,
+		})
 
 
 		local function decorateBlackhole(model)
@@ -43213,12 +43777,16 @@ Escape Timer: %*]]
 			end,
 		})
 
-		Auto:AddToggle("AutoSlotsT", {
-			Text = "Auto-Slots",
+	end
+
+	do
+		local OtherThings = tbl15.Misc:AddRightGroupbox("Other Things", "coins")
+		OtherThings:AddToggle("AutoSlotsT", {
+			Text = "Coin Farm",
 			Default = false,
-			Tooltip = "Automatically claim the casino.",
-			Callback = function(arg)
-				tbl12.SetRuntimeToggle("AutoSlot", arg)
+			Tooltip = "Claims an available casino slot when it opens.",
+			Callback = function(enabled)
+				tbl12.SetRuntimeToggle("AutoSlot", enabled)
 			end,
 		})
 	end
@@ -44043,12 +44611,14 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
 	})
 
 	lib3:SetFolder("Resonance/FTAP")
-	lib3:BuildConfigSection(tbl15.Settings)
-	lib3:LoadAutoloadConfig()
-
-	if lib.IsMobile then
-		toggles.AlwaysOnToggleAB:SetValue(true)
-		toggles.AlwaysOnToggleAB:SetDisabled(true)
+	local configSection = lib3:BuildConfigSection(tbl15.Settings)
+	if lib.IsMobile and (type(readfile) ~= "function" or type(writefile) ~= "function"
+		or type(isfolder) ~= "function" or type(listfiles) ~= "function") then
+		configSection:AddLabel("File configs need executor file support. Import/Export JSON still works.", true)
+	end
+	local autoloadOk, autoloadError = pcall(lib3.LoadAutoloadConfig, lib3)
+	if not autoloadOk then
+		warn("[Respronance] Config autoload failed: " .. tostring(autoloadError))
 	end
 
 	lib2:SetDefaultTheme({
@@ -44366,7 +44936,7 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
 		end)
 	end
 
-	fn18("Script loaded in " .. math.round((tick() - getgenv().LoadTime) * 100) / 100 .. " seconds", "Respronance v1.1", 71450094482101)
+	fn18("Script loaded in " .. math.round((tick() - (getgenv().LoadTime or tick())) * 100) / 100 .. " seconds", "Respronance v1.2.5", 71450094482101)
 	getgenv().LoadTime = nil
 
 	return {
@@ -44376,7 +44946,12 @@ end
 ]====]
 sources.Bootstrap = [====[
 local sources = ...
-local env = getgenv and getgenv() or _G
+local getgenv = getgenv or function() return _G end
+local env = getgenv()
+if env.ResonanceStarting then
+    warn("Respronance is already starting; ignoring the duplicate launch")
+    return nil
+end
 if env.ResonanceCleanup then
     pcall(env.ResonanceCleanup)
     env.ResonanceCleanup = nil
@@ -44386,8 +44961,8 @@ elseif env.ResonanceRunning or env.ResonanceStarting then
     return nil
 end
 assert(type(loadstring) == "function", "This executor does not support loadstring")
-assert(type(getgenv) == "function", "This executor does not support getgenv")
 env.ResonanceStarting = true
+env.ResonanceLastError = nil
 local cleanup
 local function registerCleanup(fn) cleanup = fn; env.ResonanceCleanup = fn end
 local cache = {}
@@ -44448,8 +45023,23 @@ end)
 env.ResonanceStarting = false
 if not ok then
     if cleanup then pcall(cleanup) end
+    env.ResonanceCleanup = nil
     env.ResonanceRunning = false
+    env.ResonanceLastError = tostring(result)
     warn("Resonance initialization failed: " .. tostring(result))
+    task.spawn(function()
+        local starterGui = game:GetService("StarterGui")
+        local message = tostring(result):match("^[^\n]+") or "Unknown startup error"
+        for _ = 1, 5 do
+            local notified = pcall(starterGui.SetCore, starterGui, "SendNotification", {
+                Title = "Respronance startup failed",
+                Text = message:sub(1, 180),
+                Duration = 12,
+            })
+            if notified then break end
+            task.wait(0.5)
+        end
+    end)
     return nil, result
 end
 return result
