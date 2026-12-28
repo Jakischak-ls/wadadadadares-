@@ -566,7 +566,7 @@ else
     end)
 
     Library.IsMobile = (Library.DevicePlatform == Enum.Platform.Android or Library.DevicePlatform == Enum.Platform.IOS)
-        or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+        or UserInputService.TouchEnabled
     Library.OriginalMinSize = Library.IsMobile and Vector2.new(260, 200) or Vector2.new(480, 360)
 end
 
@@ -4545,7 +4545,7 @@ do
 
         local Picker = New("TextButton", {
             BackgroundColor3 = "MainColor",
-            Size = UDim2.fromOffset(Library.IsMobile and 23 or 18, Library.IsMobile and 23 or 18),
+            Size = UDim2.fromOffset(Library.IsMobile and 20 or 18, Library.IsMobile and 20 or 18),
             Text = (IsForButton and SlideOverflow) and "" or KeyPicker.Value,
             TextSize = Library.IsMobile and 14 or 14,
             TextTransparency = 0.4,
@@ -5522,7 +5522,7 @@ do
 
         local Holder = New("TextButton", {
             BackgroundColor3 = ColorPicker.Value,
-            Size = UDim2.fromOffset(Library.IsMobile and 23 or 18, Library.IsMobile and 23 or 18),
+            Size = UDim2.fromOffset(Library.IsMobile and 20 or 18, Library.IsMobile and 20 or 18),
             Text = "",
             Parent = ToggleLabel,
         })
@@ -6787,7 +6787,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and 24 or 21),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 20 or 21),
             Parent = Container,
         })
 
@@ -7793,7 +7793,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and 38 or 39),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 31 or 39),
             Visible = Input.Visible,
             Parent = Container,
         })
@@ -7813,7 +7813,7 @@ do
             ClearTextOnFocus = not Input.Disabled and Input.ClearTextOnFocus,
             PlaceholderText = Input.Placeholder,
             Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and 24 or 21),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 20 or 21),
             Text = Input.Value,
             TextEditable = not Input.Disabled,
             TextScaled = true,
@@ -8048,7 +8048,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Info.Compact and 25 or 42) or (Info.Compact and 15 or 33)),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Info.Compact and 21 or 34) or (Info.Compact and 15 or 33)),
             Visible = Slider.Visible,
             Parent = Container,
         })
@@ -8507,7 +8507,7 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Dropdown.Text and 42 or 26) or (Dropdown.Text and 39 or 21)),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and (Dropdown.Text and 34 or 22) or (Dropdown.Text and 39 or 21)),
             Visible = Dropdown.Visible,
             Parent = Container,
         })
@@ -8527,7 +8527,7 @@ do
             AnchorPoint = Vector2.new(0, 1),
             BackgroundColor3 = "MainColor",
             Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and 24 or 21),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 20 or 21),
             Text = "",
             TextTransparency = 1,
             ZIndex = 2,
@@ -8567,7 +8567,7 @@ do
         local DisplayButton = New("TextButton", {
             Active = not Dropdown.Disabled,
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Library.IsMobile and 24 or 21),
+            Size = UDim2.new(1, 0, 0, Library.IsMobile and 20 or 21),
             Text = "---",
             TextSize = Library.IsMobile and 14 or 14,
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -8693,7 +8693,7 @@ do
         )
         Dropdown.Menu = MenuTable
 
-        local ItemHeight = Library.IsMobile and 24 or 21
+        local ItemHeight = Library.IsMobile and 20 or 21
         local MaxVisibleItems = Library.IsMobile and math.min(Info.MaxVisibleDropdownItems, 5) or Info.MaxVisibleDropdownItems
         local PoolSize = math.max(1, MaxVisibleItems + 2)
         local Pool = {}
@@ -9450,7 +9450,7 @@ do
 
         function Dropdown:SetText(Text: string)
             Dropdown.Text = Text
-            Holder.Size = UDim2.new(1, 0, 0, Library.IsMobile and (Text and 42 or 26) or (Text and 39 or 21))
+            Holder.Size = UDim2.new(1, 0, 0, Library.IsMobile and (Text and 34 or 22) or (Text and 39 or 21))
 
             Label.Text = Text and Text or ""
             Label.Visible = not not Text
@@ -11327,6 +11327,16 @@ function Library:CreateWindow(WindowInfo)
             })
             if Icon then
                 Library:ApplyLucideIcon(WindowIcon, Icon)
+            end
+            -- Direct image fallback: keep the header brand mark visible even if
+            -- the Lucide registry is unavailable or the custom-icon lookup fails.
+            if WindowInfo.Icon == 104345436826847 or tostring(WindowInfo.Icon) == "104345436826847" then
+                WindowIcon.Image = "rbxassetid://104345436826847"
+                WindowIcon.ImageRectOffset = Vector2.zero
+                WindowIcon.ImageRectSize = Vector2.zero
+                WindowIcon.Visible = true
+                WindowIcon.ImageTransparency = 0
+                WindowIcon.Size = UDim2.fromOffset(30, 30)
             end
         else
             WindowIcon = New("TextLabel", {
@@ -38436,7 +38446,7 @@ Escape Timer: %*]]
 		AddTextRow(Greetings.Container, 'Welcome to <font color="#00d8ff"><b>NULL</b></font>')
 		AddDividerRow(Greetings.Container, "About")
 		AddTextRow(Greetings.Container, '<b>NULL v1.2</b>')
-		AddTextRow(Greetings.Container, 'ðŸ‘‘ HR best')
+		AddTextRow(Greetings.Container, 'HR best')
 
 		pcall(function() Greetings:Resize() end)
 	end
