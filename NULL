@@ -11328,40 +11328,23 @@ function Library:CreateWindow(WindowInfo)
             if Icon then
                 Library:ApplyLucideIcon(WindowIcon, Icon)
             end
-            -- Header logo: try the supplied image ID, then its Roblox thumbnail.
-            -- If the asset is private, moderated, or unavailable, show a built-in icon.
+            -- Use a native white Ø glyph for the supplied logo slot.
+            -- This matches the circle-and-slash mark and has no image background
+            -- or external asset-loading dependency.
             if WindowInfo.Icon == 104345436826847 or tostring(WindowInfo.Icon) == "104345436826847" then
-                WindowIcon.Image = "rbxassetid://104345436826847"
-                WindowIcon.ImageRectOffset = Vector2.zero
-                WindowIcon.ImageRectSize = Vector2.zero
-                WindowIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
-                WindowIcon.ImageTransparency = 0
-                WindowIcon.ScaleType = Enum.ScaleType.Fit
-                WindowIcon.Visible = true
-                WindowIcon.Size = UDim2.fromOffset(30, 30)
-
-                task.spawn(function()
-                    task.wait(2)
-                    if not WindowIcon or not WindowIcon.Parent then return end
-                    if not WindowIcon.IsLoaded then
-                        WindowIcon.Image = "rbxthumb://type=Asset&id=104345436826847&w=150&h=150"
-                        WindowIcon.ImageRectOffset = Vector2.zero
-                        WindowIcon.ImageRectSize = Vector2.zero
-                        WindowIcon.ImageTransparency = 0
-                        WindowIcon.Visible = true
-                        task.wait(3)
-                    end
-                    if WindowIcon and WindowIcon.Parent and not WindowIcon.IsLoaded then
-                        local fallback = Library:GetIcon("house")
-                        if fallback then
-                            Library:ApplyLucideIcon(WindowIcon, fallback)
-                        else
-                            WindowIcon.Image = ""
-                        end
-                        WindowIcon.Visible = true
-                        WindowIcon.ImageTransparency = 0
-                    end
-                end)
+                WindowIcon:Destroy()
+                WindowIcon = New("TextLabel", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.fromOffset(30, 30),
+                    Text = "Ø",
+                    TextColor3 = Color3.fromRGB(255, 255, 255),
+                    TextTransparency = 0,
+                    TextSize = 29,
+                    Font = Enum.Font.GothamBold,
+                    TextXAlignment = Enum.TextXAlignment.Center,
+                    TextYAlignment = Enum.TextYAlignment.Center,
+                    Parent = TitleHolder,
+                })
             end
         else
             WindowIcon = New("TextLabel", {
