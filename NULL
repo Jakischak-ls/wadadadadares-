@@ -1,6 +1,20 @@
 local sources = {}
 sources.Intro = [====[
-local Intro = {}
+local Intro = {}\nlocal NullLogoAsset = "rbxassetid://0"
+pcall(function()
+    if type(getcustomasset) == "function" and type(isfile) == "function" then
+        for _, path in ipairs({ "NullLogo.png", "Null/assets/NullLogo.png" }) do
+            if isfile(path) then
+                local asset = getcustomasset(path)
+                if typeof(asset) == "string" and asset ~= "" then
+                    NullLogoAsset = asset
+                    break
+                end
+            end
+        end
+    end
+end)
+
 
 function Intro.Play()
     local gui
@@ -57,7 +71,7 @@ function Intro.Play()
         local shade = Instance.new("Frame")
         shade.Name = "Shade"
         shade.Size = UDim2.fromScale(1, 1)
-        shade.BackgroundColor3 = Color3.fromRGB(3, 4, 10)
+        shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
         shade.BackgroundTransparency = 1
         shade.BorderSizePixel = 0
         shade.Active = true
@@ -121,7 +135,7 @@ function Intro.Play()
         for i, width in ipairs({30, 24, 19, 15, 11, 8, 5, 3, 1}) do
             local glow = label("Glow" .. i, i)
             local stroke = Instance.new("UIStroke")
-            stroke.Color = Color3.fromRGB(100 + i * 13, 122 + i * 14, 255)
+            stroke.Color = Color3.fromRGB(255, 255, 255)
             stroke.Thickness = width
             stroke.Transparency = 1
             stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
@@ -132,26 +146,26 @@ function Intro.Play()
         local title = label("Text", 12)
         local gradient = Instance.new("UIGradient")
         gradient.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(156, 217, 255)),
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
             ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(186, 164, 255)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
         })
         gradient.Parent = title
 
         -- KOZMOZ Logo (positioned in the exact circle marked in png 4)
         local logo = Instance.new("ImageLabel")
         logo.Name = "NullLogo"
-        logo.Size = UDim2.fromOffset(76, 76)
+        logo.Size = UDim2.fromOffset(84, 74)
         logo.BackgroundTransparency = 1
-        logo.Image = "rbxassetid://79685990879972"
-        logo.ImageColor3 = Color3.fromRGB(195, 230, 255)
+        logo.Image = NullLogoAsset
+        logo.ImageColor3 = Color3.fromRGB(255, 255, 255)
         logo.ImageTransparency = 1
         logo.ScaleType = Enum.ScaleType.Fit
         logo.ZIndex = 14
         logo.Parent = center
 
         local logoGlow = Instance.new("UIStroke")
-        logoGlow.Color = Color3.fromRGB(156, 217, 255)
+        logoGlow.Color = Color3.fromRGB(255, 255, 255)
         logoGlow.Thickness = 2
         logoGlow.Transparency = 1
         logoGlow.Parent = logo
@@ -162,7 +176,7 @@ function Intro.Play()
         loadBarBack.AnchorPoint = Vector2.new(0.5, 0.5)
         loadBarBack.Position = UDim2.new(0.5, 0, 0.82, 0)
         loadBarBack.Size = UDim2.new(0, 460, 0, 7)
-        loadBarBack.BackgroundColor3 = Color3.fromRGB(15, 20, 36)
+        loadBarBack.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
         loadBarBack.BackgroundTransparency = 1
         loadBarBack.BorderSizePixel = 0
         loadBarBack.Parent = shade
@@ -172,7 +186,7 @@ function Intro.Play()
         barCorner.Parent = loadBarBack
 
         local barStroke = Instance.new("UIStroke")
-        barStroke.Color = Color3.fromRGB(80, 110, 200)
+        barStroke.Color = Color3.fromRGB(255, 255, 255)
         barStroke.Thickness = 1
         barStroke.Transparency = 1
         barStroke.Parent = loadBarBack
@@ -180,7 +194,7 @@ function Intro.Play()
         local loadBarFill = Instance.new("Frame")
         loadBarFill.Name = "LoadBarFill"
         loadBarFill.Size = UDim2.new(0, 0, 1, 0)
-        loadBarFill.BackgroundColor3 = Color3.fromRGB(156, 217, 255)
+        loadBarFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         loadBarFill.BackgroundTransparency = 1
         loadBarFill.BorderSizePixel = 0
         loadBarFill.Parent = loadBarBack
@@ -191,9 +205,9 @@ function Intro.Play()
 
         local fillGradient = Instance.new("UIGradient")
         fillGradient.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(130, 210, 255)),
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
             ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(186, 164, 255)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
         })
         fillGradient.Parent = loadBarFill
 
@@ -13046,6 +13060,15 @@ function Library:CreateWindow(WindowInfo)
                     Parent = ButtonHolder,
                 })
                 Library:ApplyLucideIcon(TabIcon, Icon)
+                local TabIconSpin = TweenService:Create(
+                    TabIcon,
+                    TweenInfo.new(6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+                    { Rotation = 360 }
+                )
+                TabIconSpin:Play()
+                TabButton.Destroying:Connect(function()
+                    pcall(function() TabIconSpin:Cancel() end)
+                end)
             end
 
             table.insert(Library.TabButtons, {
@@ -14470,6 +14493,15 @@ function Library:CreateWindow(WindowInfo)
                     Parent = ButtonHolder,
                 })
                 Library:ApplyLucideIcon(TabIcon, Icon)
+                local TabIconSpin = TweenService:Create(
+                    TabIcon,
+                    TweenInfo.new(6, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+                    { Rotation = 360 }
+                )
+                TabIconSpin:Play()
+                TabButton.Destroying:Connect(function()
+                    pcall(function() TabIconSpin:Cancel() end)
+                end)
             end
 
             table.insert(Library.TabButtons, {
@@ -19307,7 +19339,21 @@ return Lucide
 sources.Main = [====[
 local requireModule, reloadPath, registerCleanup = ...
 local cloneref = cloneref or clonereference or function(value) return value end
-local gethui = gethui or get_hidden_gui or function() return game:GetService("CoreGui") end
+local gethui = gethui or get_hidden_gui or function() return game:GetService("CoreGui") end\nlocal NullLogoAsset = "rbxassetid://0"
+pcall(function()
+    if type(getcustomasset) == "function" and type(isfile) == "function" then
+        for _, path in ipairs({ "NullLogo.png", "Null/assets/NullLogo.png" }) do
+            if isfile(path) then
+                local asset = getcustomasset(path)
+                if typeof(asset) == "string" and asset ~= "" then
+                    NullLogoAsset = asset
+                    break
+                end
+            end
+        end
+    end
+end)
+
 do
 	local StarterGui, fn17, flag11, lib, lib2, lib3, options, toggles, Players, Lighting
 	local UserInputService, ReplicatedStorage, RunService, PhysicsService, HttpService, terrain, map, alwaysHereTweenedObjects, localPlayer, currentCamera
@@ -19344,7 +19390,7 @@ do
 										Title = arg or "NULL",
 										Text = arg2 or "Notification",
 										Duration = arg3 or 5,
-										Icon = "rbxassetid://79685990879972",
+										Icon = NullLogoAsset,
 									})
 								end
 
@@ -19601,7 +19647,7 @@ do
 							Description = arg,
 							Time = arg4 or 5,
 							SoundId = arg3 or n34,
-							BigIcon = "rbxassetid://79685990879972",
+							BigIcon = NullLogoAsset,
 							Volume = n35,
 							IconColor = Color3.new(1, 1, 1),
 							BorderColor = tbl7 and tbl7.NotificationSettings and tbl7.NotificationSettings.BorderColor,
@@ -34640,7 +34686,7 @@ end
 				Description = "Attempting to serverhop..",
 				Persist = true,
 				SoundId = n34,
-				BigIcon = "rbxassetid://79685990879972",
+				BigIcon = NullLogoAsset,
 				Volume = n35,
 				IconColor = Color3.new(1, 1, 1),
 			})
@@ -38165,9 +38211,9 @@ Escape Timer: %*]]
 								Description = "\u{1F451} Null Creator (" .. (player.DisplayName or player.Name) .. ") joined the game!",
 								Time = 8,
 								SoundId = n34,
-								BigIcon = "rbxassetid://79685990879972",
+								BigIcon = NullLogoAsset,
 								Volume = n35,
-								IconColor = Color3.fromRGB(255, 160, 0),
+								IconColor = Color3.fromRGB(255, 255, 255),
 							})
 						end)
 					end)
@@ -39379,6 +39425,18 @@ Escape Timer: %*]]
             },
         })
 
+
+        pcall(function()
+            if v19 and v19.WindowIcon then
+                v19.WindowIcon.Image = NullLogoAsset
+                v19.WindowIcon.ImageRectOffset = Vector2.zero
+                v19.WindowIcon.ImageRectSize = Vector2.zero
+                v19.WindowIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+                v19.WindowIcon.Size = UDim2.fromOffset(34, 30)
+                v19.WindowIcon.ScaleType = Enum.ScaleType.Fit
+            end
+        end)
+
 		if v19 and v19.SetGUITransparency then
 			-- KOZMOZ USER DEFAULT: the window opens at transparency 46, like the saved layout
 			v19:SetGUITransparency(0)
@@ -39443,8 +39501,7 @@ Escape Timer: %*]]
 		Watermark:SetVisible(true)
 		-- Status pill logo: Hello Kitty logo in Hello Kitty theme, Kozmoz logo otherwise
 		task.spawn(function()
-			local pillKozmozLogo = "rbxassetid://79685990879972"
-			local pillHelloKittyLogo = "rbxassetid://85385893362970"
+			local nullPillLogo = NullLogoAsset
 			while Watermark and Watermark.Label and Watermark.Label.Parent do
 				if flag11 then
 					return
@@ -39452,10 +39509,7 @@ Escape Timer: %*]]
 				pcall(function()
 					local iconImg = Watermark.Label:FindFirstChildOfClass("ImageLabel")
 					if iconImg then
-						local want = pillKozmozLogo
-						if lib and lib.CurrentThemeName == "Hello Kitty" then
-							want = pillHelloKittyLogo
-						end
+						local want = nullPillLogo
 						if iconImg.Image ~= want then
 							iconImg.Image = want
 							iconImg.ImageRectOffset = Vector2.zero
@@ -39464,7 +39518,7 @@ Escape Timer: %*]]
 						iconImg.ImageColor3 = Color3.fromRGB(255, 255, 255)
 						iconImg.ScaleType = Enum.ScaleType.Fit
 						iconImg.BackgroundTransparency = 1
-						iconImg.Size = UDim2.fromOffset(20, 20)
+						iconImg.Size = UDim2.fromOffset(24, 21)
 					end
 				end)
 				task.wait(0.5)
@@ -60644,7 +60698,7 @@ end
 					Description = "Destroyed 0/" .. #tbl16 .. " toys",
 					Persist = true,
 					SoundId = n34,
-					BigIcon = "rbxassetid://79685990879972",
+					BigIcon = NullLogoAsset,
 					Volume = n35,
 					IconColor = Color3.new(1, 1, 1),
 				})
