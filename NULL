@@ -35687,8 +35687,8 @@ Escape Timer: %*]]
 		Greetings:AddLabel({ Text = ("%s, <b>%s</b> "):format(greeting, localPlayer.DisplayName), DoesWrap = true })
 		Greetings:AddDivider()
 		Greetings:AddLabel({ Text = "Welcome to <b><font color=\"#ffffff\">NULL</font></b>", DoesWrap = true })
-		Greetings:AddLabel({ Text = "Maintained and developed by: <font color=\"#baa4ff\">Tuff</font>", DoesWrap = true })
-		Greetings:AddLabel({ Text = "Welcome to NULL, free and open source!", DoesWrap = true })
+		Greetings:AddLabel({ Text = "Made By <font color=\"#baa4ff\">Jakischak</font>", DoesWrap = true })
+		
 	end
 
 		do
