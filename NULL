@@ -18222,6 +18222,9 @@ do
 							NKOffset = 15,
 							NKDelayMode = "Normal",
 							TargetKickMethod = "Resonance",
+							HvhMode = "HVH",
+							HvhBurst = 3,
+							HvhAntiGround = true,
 							KickServerMethod = "Circle + Lag",
 							KickFlags = 0,
 							AuraDistance = 25,
@@ -31837,6 +31840,9 @@ end
 				Tooltip = "Keeps applying selected methods to " .. str6 .. " players",
 				Callback = function(arg8)
 					tbl12.SetRuntimeToggle(arg3, arg8)
+					if arg8 and arg3 == "LoopApplyMethodT" and tbl9.TargetKickMethod == "HVH" and tbl12.HvhApply then
+						tbl12.HvhApply()
+					end
 					tbl10.LoopTokens[arg3] = (tbl10.LoopTokens[arg3] or 0) + 1
 					tbl10.Cancel(arg3)
 					if not arg8 then
@@ -31898,6 +31904,10 @@ end
 
 						if flag12 and not arg3 and arg2 and tbl7.TargetMethods.Kick and tbl9.KickServerMethod == "Circle + Lag" then
 							tbl12.KickServer(false)
+						end
+
+						if flag12 and not arg3 and not arg2 and tbl7.TargetMethods.Kick and tbl9.TargetKickMethod == "HVH" and tbl12.HvhApply then
+							tbl12.HvhApply()
 						end
 
 						for _, v22 in ipairs(tbl12.GetTargets(arg2, arg4)) do
@@ -35321,6 +35331,330 @@ Escape Timer: %*]]
 			end
 		end)
 
+		-- HVH: Resonance kick clone with rapid SetNetworkOwner bursts that keeps targets airborne.
+		-- DestroyGrabLine (RNO) is gated until the target is lifted, so fast spam cannot ground them.
+		task.spawn(function()
+			local HVH_TICK = 0.03
+			local HVH_RELEASE_COOLDOWN = 0.65
+			local hvhBurstUntil = 0
+			local hvhMovers = {}
+			local hvhNextRelease = setmetatable({}, { __mode = "k" })
+			local hvhNextGrab = setmetatable({}, { __mode = "k" })
+			local hvhNextVel = setmetatable({}, { __mode = "k" })
+
+			tbl12.HvhApply = function()
+				if (tbl9.HvhMode or "HVH") == "5 Second Kick" then
+					hvhBurstUntil = os.clock() + 5
+				else
+					hvhBurstUntil = os.clock() + 1.5
+				end
+			end
+
+			local function hvhActive()
+				if flag11 or inPlot.Value or not tbl7.TargetMethods.Kick or tbl9.TargetKickMethod ~= "HVH" then
+					return false
+				end
+				return tbl8.LoopApplyMethodT == true or os.clock() < hvhBurstUntil
+			end
+
+			local function hvhCleanup(root)
+				local entry = hvhMovers[root]
+				if not entry then
+					return
+				end
+				hvhMovers[root] = nil
+				if entry.kickAP and entry.kickAP.Parent then entry.kickAP:Destroy() end
+				if entry.kickAO and entry.kickAO.Parent then entry.kickAO:Destroy() end
+				if sethiddenproperty then
+					pcall(function() sethiddenproperty(root, "PhysicsRepRootPart", nil) end)
+				end
+				local character = root.Parent
+				local weldHRP = root:FindFirstChild("WeldHRP")
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				if weldHRP and humanoid and humanoid:FindFirstChild("Ragdolled") and humanoid.Ragdolled.Value then
+					weldHRP.Enabled = true
+				end
+				if character then
+					task.spawn(tbl12.ToggleMotor6D, character, true, true)
+					task.spawn(tbl12.ToggleCollisions, character, true)
+				end
+			end
+
+			local function hvhGoal(localRoot, index, count)
+				local angle = 6.2831853071795862 / math.max(count, 1) * (index - 1)
+				local height = tbl9.NKOffset or 15
+				if tbl8.EKI then
+					height = math.min(height + 8, 28)
+				end
+				return localRoot.Position + Vector3.new(math.cos(angle) * 10, height, math.sin(angle) * 10)
+			end
+
+			while task.wait(HVH_TICK) do
+				if not hvhActive() then
+					for root in pairs(hvhMovers) do hvhCleanup(root) end
+					continue
+				end
+
+				local _, localRoot, localHumanoid = tbl12.Char()
+				if not (localRoot and localHumanoid and localHumanoid.Health > 0) then
+					for root in pairs(hvhMovers) do hvhCleanup(root) end
+					continue
+				end
+
+				local players = {}
+				for player in pairs(tbl7.SelectedPlayers) do
+					if player and player.Parent and player:IsA("Player") and player ~= localPlayer and not tbl12.IsProtectedPlayer(player, true) then
+						players[#players + 1] = player
+					end
+				end
+				if #players == 0 then
+					for root in pairs(hvhMovers) do hvhCleanup(root) end
+					continue
+				end
+
+				for root in pairs(hvhMovers) do
+					if not root.Parent then hvhCleanup(root) end
+				end
+
+				local mode = tbl9.HvhMode or "HVH"
+				local burst = math.clamp(tbl9.HvhBurst or 3, 1, 6)
+				local now = os.clock()
+
+				for i, player in ipairs(players) do
+					local character, root, humanoid = tbl12.Char(player)
+					local torso = character and character:FindFirstChild("Torso")
+					if not (root and humanoid and torso and humanoid.Health > 0 and root.Parent and not root.Anchored) then
+						if root then hvhCleanup(root) end
+						continue
+					end
+
+					local goal = hvhGoal(localRoot, i, #players)
+					local entry = hvhMovers[root]
+
+					if not entry then
+						local kickAP = Instance.new("BodyPosition")
+						kickAP.Name = "KickAP"
+						kickAP.P = tbl8.EKI and 160000 or 10000
+						kickAP.D = tbl8.EKI and 2500 or 200
+						kickAP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+						kickAP.Position = goal
+						kickAP.Parent = root
+
+						local kickAO = Instance.new("BodyGyro")
+						kickAO.Name = "KickAO"
+						kickAO.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+						kickAO.D = 200
+						kickAO.CFrame = CFrame.new()
+						kickAO.Parent = root
+
+						entry = { kickAP = kickAP, kickAO = kickAO, started = now }
+						hvhMovers[root] = entry
+						local weldHRP = root:FindFirstChild("WeldHRP")
+						if weldHRP then weldHRP.Enabled = false end
+						if tbl8.DeleteShurInNK then task.spawn(tbl12.RemoveSticky, character) end
+						tbl12.ToggleCollisions(character, false)
+						tbl12.RepositionLimbs(character, true)
+						if tbl8.RagdollInNK then task.spawn(tbl12.Ragdoll, character) end
+					end
+
+					entry.kickAP.P = tbl8.EKI and 160000 or 10000
+					entry.kickAP.D = tbl8.EKI and 2500 or 200
+					entry.kickAP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+					entry.kickAP.Position = goal
+
+					-- Anti-ground hold: keep lifting and never release a low target.
+					if tbl9.HvhAntiGround ~= false and (now - (hvhNextVel[root] or 0)) >= 0.12 then
+						hvhNextVel[root] = now
+						local pull = goal - root.Position
+						if pull.Magnitude > 2 then
+							root.AssemblyLinearVelocity = pull.Unit * math.min(pull.Magnitude * 9, 110)
+						end
+					end
+
+					if sethiddenproperty and tbl8.EKI then
+						pcall(function() sethiddenproperty(root, "PhysicsRepRootPart", root) end)
+					end
+
+					if not (tbl12.IsPartOwner(root) and tbl12.IsNetworkOwner(root)) and now >= (hvhNextGrab[root] or 0) then
+						hvhNextGrab[root] = now + 0.08
+						if tbl12.IsPartOwner(root) then tbl12.Grab(root) end
+						task.spawn(tbl12.SNO, root, 0.15)
+					end
+
+					-- Fast SetNetworkOwner spam every tick.
+					local spam = (mode == "Remote Spam") and burst + 2 or burst
+					for _ = 1, spam do
+						tbl12.Grab(root)
+					end
+
+					-- DestroyGrabLine only once the target is lifted and near the kick apex.
+					local nearGoal = (root.Position - goal).Magnitude <= 8
+					local lifted = root.Position.Y >= localRoot.Position.Y - 4
+					local cooldown = (mode == "Remote Spam") and 0.45 or HVH_RELEASE_COOLDOWN
+					if nearGoal and lifted and (now - (entry.started or 0)) >= 0.25 and now >= (hvhNextRelease[root] or 0) then
+						hvhNextRelease[root] = now + cooldown
+						tbl12.RNO(root)
+						if mode == "Remote Spam" then
+							tbl12.Grab(root)
+						end
+					end
+				end
+			end
+		end)
+
+		-- Anonim target kick, ported from Anonim Hub (KickStep + AfterKickGrab).
+		task.spawn(function()
+			local anonimKicking = {}
+
+			local function anonimCleanup(player)
+				local character, root = tbl12.Char(player)
+				if root then
+					local kickAP = root:FindFirstChild("KickAP")
+					local kickAO = root:FindFirstChild("KickAO")
+					local weldHRP = root:FindFirstChild("WeldHRP")
+					if kickAP then kickAP:Destroy() end
+					if kickAO then kickAO:Destroy() end
+					local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+					if weldHRP and humanoid and humanoid:FindFirstChild("Ragdolled") and humanoid.Ragdolled.Value then
+						weldHRP.Enabled = true
+					end
+					if sethiddenproperty then
+						pcall(function() sethiddenproperty(root, "PhysicsRepRootPart", nil) end)
+					end
+				end
+				if character then
+					task.spawn(tbl12.ToggleMotor6D, character, true, true)
+					task.spawn(tbl12.ToggleCollisions, character, true)
+				end
+			end
+
+			local function anonimAfterKickGrab(player, character, root)
+				local faster = tbl9.NKDelayMode == "Faster but worse" or not tbl9.NKDelayMode
+				local function finish()
+					if tbl8.RagdollInNK then
+						task.spawn(tbl12.Ragdoll, character)
+					end
+					if tbl8.DeleteShurInNK then
+						task.spawn(tbl12.RemoveSticky, character)
+					end
+					tbl12.ToggleCollisions(character, false)
+					tbl12.RepositionLimbs(character, true)
+					task.delay(0.6, function()
+						if tbl8.LoopApplyMethodT and tbl7.TargetMethods.Kick and tbl9.TargetKickMethod == "Anonim - Kick" and tbl7.SelectedPlayers[player] and root.Parent and tbl12.IsNetworkOwner(root) then
+							if sethiddenproperty and tbl8.EKI then
+								pcall(function() sethiddenproperty(root, "PhysicsRepRootPart", root) end)
+							end
+						end
+					end)
+				end
+
+				if faster then
+					task.delay(0.2, tbl12.RNO, root)
+					finish()
+				else
+					if tbl9.NKDelayMode ~= "Normal" then
+						finish()
+						return
+					end
+					task.spawn(function()
+						task.wait()
+						tbl12.RNO(root)
+					end)
+					finish()
+				end
+			end
+
+			while task.wait() do
+				if flag11 then
+					for player in pairs(anonimKicking) do anonimCleanup(player) end
+					return
+				end
+
+				if not tbl8.LoopApplyMethodT then
+					for player in pairs(anonimKicking) do
+						anonimCleanup(player)
+						anonimKicking[player] = nil
+					end
+					if not tbl12.WaitForRuntimeToggle("LoopApplyMethodT") then
+						return
+					end
+				end
+
+				local anonimActive = tbl9.TargetKickMethod == "Anonim - Kick"
+				for player in pairs(anonimKicking) do
+					if player and (not player.Parent or not tbl7.TargetMethods.Kick or inPlot.Value or not anonimActive or not tbl7.SelectedPlayers[player] or tbl12.IsProtectedPlayer(player, true)) then
+						anonimCleanup(player)
+						anonimKicking[player] = nil
+					end
+				end
+
+				if anonimActive and tbl8.LoopApplyMethodT and tbl7.TargetMethods.Kick and not inPlot.Value then
+					local _, localRoot, localHumanoid = tbl12.Char()
+					if localRoot and localHumanoid and localHumanoid.Health > 0 then
+						local targets = {}
+						for player in pairs(tbl7.SelectedPlayers) do
+							if player and player.Parent and player:IsA("Player") and player ~= localPlayer and not tbl12.IsProtectedPlayer(player, true) then
+								targets[#targets + 1] = player
+								anonimKicking[player] = true
+							end
+						end
+
+						for i, player in ipairs(targets) do
+							local character, root, humanoid = tbl12.Char(player)
+							local torso = character and character:FindFirstChild("Torso")
+							if root and humanoid and torso and humanoid.Health > 0 then
+								local angle = 6.2831853071795862 / #targets * (i - 1)
+								local goal = localRoot.Position + Vector3.new(math.cos(angle) * 10, tbl9.NKOffset or 15, math.sin(angle) * 10)
+								local kickAP = root:FindFirstChild("KickAP")
+								local kickAO = root:FindFirstChild("KickAO")
+								local weldHRP = root:FindFirstChild("WeldHRP")
+
+								if not kickAP or not kickAO then
+									if kickAP then kickAP:Destroy() end
+									if kickAO then kickAO:Destroy() end
+									kickAP = Instance.new("BodyPosition")
+									kickAP.D = 200
+									kickAP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+									kickAP.Position = goal
+									kickAP.Name = "KickAP"
+									kickAP.Parent = root
+									kickAO = Instance.new("BodyGyro")
+									kickAO.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+									kickAO.D = 200
+									kickAO.CFrame = CFrame.new()
+									kickAO.Name = "KickAO"
+									kickAO.Parent = root
+								end
+
+								if weldHRP then weldHRP.Enabled = false end
+								kickAP.Position = goal
+
+								if tbl12.GetMagnitude(localRoot, root) > 33 then
+									if tbl12.SNO(root) then
+										tbl12.Teleport(root, goal)
+										tbl12.Grab(root)
+										anonimAfterKickGrab(player, character, root)
+									elseif sethiddenproperty and tbl8.EKI then
+										pcall(function() sethiddenproperty(root, "PhysicsRepRootPart", nil) end)
+									end
+								else
+									tbl12.Grab(root)
+									anonimAfterKickGrab(player, character, root)
+								end
+							else
+								anonimCleanup(player)
+								anonimKicking[player] = nil
+							end
+						end
+
+						if tbl9.NKDelayMode == "Normal" then
+							task.wait()
+						end
+					end
+				end
+			end
+		end)
+
 		-- Adapted selected-target methods from MangaHub, SuiseiHub, Bloody V2,
 		-- BlainHub (ownership pulse), and Constipated Hub (line release).
 		-- No third-party code is loaded at runtime.
@@ -36662,8 +36996,9 @@ Escape Timer: %*]]
 
 				task.spawn(function()
 					while tbl8.PacketLagServer do
+						local packetSize = math.min(math.max(tonumber(tbl9.Packets) or 0.35, 0.05), 19.92)
 						local n36 = #tbl9.PacketPrefix
-						packet:FireServer(tbl9.PacketPrefix .. string.rep("0", math.floor(tbl9.Packets * 1000000) - n36))
+						packet:FireServer(tbl9.PacketPrefix .. string.rep("0", math.max(0, math.floor(packetSize * 1000000) - n36)))
 						fn20(tbl9.PacketDelay)
 					end
 				end)
@@ -36686,8 +37021,9 @@ Escape Timer: %*]]
 				if not packet then
 					return
 				end
+				local packetSize = math.min(math.max(tonumber(tbl9.Packets) or 0.35, 0.05), 19.92)
 				local n36 = #tbl9.PacketPrefix
-				packet:FireServer(tbl9.PacketPrefix .. string.rep("0", math.floor(tbl9.Packets * 1000000) - n36))
+				packet:FireServer(tbl9.PacketPrefix .. string.rep("0", math.max(0, math.floor(packetSize * 1000000) - n36)))
 			end,
 		}):AddKeyPicker("OnePacketKey", { Text = "Packet Once", Default = nil, Mode = "Press", NoUI = true })
 
@@ -36697,12 +37033,13 @@ Escape Timer: %*]]
 			Text = "Packet Size",
 			Default = 0.35,
 			Min = 0.05,
-			Max = 9.8,
+			Max = 19.92,
+			Tooltip = "Capped at 19.92 MB to stay below Roblox 20 MB detection.",
 			Rounding = 2,
 			Compact = true,
 			Suffix = " MB",
 			Callback = function(packets)
-				tbl9.Packets = packets
+				tbl9.Packets = math.min(math.max(tonumber(packets) or 0.35, 0.05), 19.92)
 			end,
 		})
 
@@ -37089,15 +37426,6 @@ Escape Timer: %*]]
 			Tooltip = "Blocks burn effects.",
 			Callback = function(antiBurn)
 				tbl8.AntiBurn = antiBurn
-			end,
-		})
-
-		Antis:AddToggle("KeraAntiBurn", {
-			Text = "Anti Burn",
-			Default = false,
-			Tooltip = "Uses Null's existing burn protection.",
-			Callback = function(enabled)
-				if toggles.AntiBurn then toggles.AntiBurn:SetValue(enabled) end
 			end,
 		})
 
@@ -37873,7 +38201,7 @@ Escape Timer: %*]]
 		v21:SetupDependencies({ { options.MethodSettingsTargets, "Kick" } })
 		v21:AddDivider("Kick Methods")
 		v21:AddDropdown("TargetKickMethod", {
-			Values = { "Resonance", "MangaHub - Sky Anchor", "SuiseiHub - Void", "Bloody V2 - Burst Kick", "BlainHub - Owner Pulse", "Constipated - Line Break" },
+			Values = { "Resonance", "HVH", "Anonim - Kick", "MangaHub - Sky Anchor", "SuiseiHub - Void", "Bloody V2 - Burst Kick", "BlainHub - Owner Pulse", "Constipated - Line Break" },
 			Multi = false,
 			Default = "Resonance",
 			Text = "Selected kick method",
@@ -37923,6 +38251,133 @@ Escape Timer: %*]]
 		})
 
 		resonanceKickOptions:AddSlider("HeightNK", {
+			Text = "Kick Height",
+			Default = 15,
+			Min = 0,
+			Max = 28,
+			Compact = true,
+			Rounding = 0,
+			Callback = function(nkOffset)
+				tbl9.NKOffset = nkOffset
+			end,
+		})
+
+		local hvhKickOptions = v21:AddDependencyBox()
+		hvhKickOptions:SetupDependencies({ { options.TargetKickMethod, "HVH" } })
+		hvhKickOptions:AddDivider("HVH Kick")
+
+		hvhKickOptions:AddDropdown("HvhMode", {
+			Values = { "HVH", "5 Second Kick", "Remote Spam" },
+			Multi = false,
+			Default = "HVH",
+			Text = "HVH Mode",
+			Tooltip = "HVH: continuous burst kick. 5 Second Kick: fires for 5 seconds per apply. Remote Spam: heavier remote bursts.",
+			Callback = function(hvhMode)
+				tbl9.HvhMode = hvhMode
+				if hvhMode == "5 Second Kick" and tbl12.HvhApply then
+					tbl12.HvhApply()
+				end
+			end,
+		})
+
+		hvhKickOptions:AddSlider("HvhRemoteBurst", {
+			Text = "Remote Burst",
+			Default = 3,
+			Min = 1,
+			Max = 6,
+			Rounding = 0,
+			Compact = true,
+			Tooltip = "SetNetworkOwner fires per tick; DestroyGrabLine stays gated to avoid grounding.",
+			Callback = function(hvhBurst)
+				tbl9.HvhBurst = hvhBurst
+			end,
+		})
+
+		hvhKickOptions:AddToggle("HvhAntiGround", {
+			Text = "Anti-Ground Hold",
+			Default = true,
+			Tooltip = "Keeps targets lifted so fast remote spam cannot put them on the ground.",
+			Callback = function(hvhAntiGround)
+				tbl9.HvhAntiGround = hvhAntiGround
+			end,
+		})
+
+		hvhKickOptions:AddToggle("HvhLoopRagdoll", {
+			Text = "Loop Ragdoll",
+			Default = true,
+			Callback = function(ragdollInNK)
+				tbl8.RagdollInNK = ragdollInNK
+			end,
+		})
+
+		hvhKickOptions:AddToggle("HvhAntiKickRemover", {
+			Text = "Remove Anti-Kick",
+			Default = true,
+			Callback = function(deleteShurInNK)
+				tbl8.DeleteShurInNK = deleteShurInNK
+			end,
+		})
+
+		hvhKickOptions:AddToggle("HvhEKIToggle", {
+			Text = "Kick Improvements",
+			Default = tbl8.EKI,
+			Tooltip = "Stronger HVH pull.",
+			Callback = function(eki)
+				tbl8.EKI = eki
+			end,
+		})
+
+		hvhKickOptions:AddSlider("HvhHeightNK", {
+			Text = "Kick Height",
+			Default = 15,
+			Min = 0,
+			Max = 28,
+			Compact = true,
+			Rounding = 0,
+			Callback = function(nkOffset)
+				tbl9.NKOffset = nkOffset
+			end,
+		})
+
+		local anonimKickOptions = v21:AddDependencyBox()
+		anonimKickOptions:SetupDependencies({ { options.TargetKickMethod, "Anonim - Kick" } })
+		anonimKickOptions:AddDivider("Anonim Kick")
+
+		anonimKickOptions:AddDropdown("AnonimNKDelayConf", {
+			Values = { "Normal", "Faster but worse" },
+			Multi = false,
+			Default = 1,
+			Text = "Delay Mode",
+			Callback = function(nkDelayMode)
+				tbl9.NKDelayMode = nkDelayMode
+			end,
+		})
+
+		anonimKickOptions:AddToggle("AnonimRagdollNK", {
+			Text = "Loop Ragdoll",
+			Default = true,
+			Callback = function(ragdollInNK)
+				tbl8.RagdollInNK = ragdollInNK
+			end,
+		})
+
+		anonimKickOptions:AddToggle("AnonimAntiKickRemoverNK", {
+			Text = "Remove Anti-Kick",
+			Default = true,
+			Callback = function(deleteShurInNK)
+				tbl8.DeleteShurInNK = deleteShurInNK
+			end,
+		})
+
+		anonimKickOptions:AddToggle("AnonimEKIToggle", {
+			Text = "Kick Improvements",
+			Default = tbl8.EKI,
+			Callback = function(eki)
+				tbl8.EKI = eki
+			end,
+		})
+
+		anonimKickOptions:AddSlider("AnonimHeightNK", {
 			Text = "Kick Height",
 			Default = 15,
 			Min = 0,
