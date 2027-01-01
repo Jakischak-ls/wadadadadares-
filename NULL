@@ -1,4 +1,4 @@
--- NULL, optimized build with official Roblox image asset.
+-- NULL
 local sources = {}
 sources.Library = [====[
 local requireModule = ...
@@ -18225,6 +18225,10 @@ do
 							HvhMode = "HVH",
 							HvhBurst = 3,
 							HvhAntiGround = true,
+							WelcxoHeight = 17,
+							WelcxoGrabTime = 0.35,
+							FiveSecHeight = 17,
+							FiveSecBurst = 3,
 							KickServerMethod = "Circle + Lag",
 							KickFlags = 0,
 							AuraDistance = 25,
@@ -31843,6 +31847,9 @@ end
 					if arg8 and arg3 == "LoopApplyMethodT" and tbl9.TargetKickMethod == "HVH" and tbl12.HvhApply then
 						tbl12.HvhApply()
 					end
+					if arg8 and arg3 == "LoopApplyMethodT" and tbl9.TargetKickMethod == "5 Second Kick Ragdoll" and tbl12.FiveSecRagdollApply then
+						tbl12.FiveSecRagdollApply()
+					end
 					tbl10.LoopTokens[arg3] = (tbl10.LoopTokens[arg3] or 0) + 1
 					tbl10.Cancel(arg3)
 					if not arg8 then
@@ -31908,6 +31915,10 @@ end
 
 						if flag12 and not arg3 and not arg2 and tbl7.TargetMethods.Kick and tbl9.TargetKickMethod == "HVH" and tbl12.HvhApply then
 							tbl12.HvhApply()
+						end
+
+						if flag12 and not arg3 and not arg2 and tbl7.TargetMethods.Kick and tbl9.TargetKickMethod == "5 Second Kick Ragdoll" and tbl12.FiveSecRagdollApply then
+							tbl12.FiveSecRagdollApply()
 						end
 
 						for _, v22 in ipairs(tbl12.GetTargets(arg2, arg4)) do
@@ -35343,7 +35354,8 @@ Escape Timer: %*]]
 			local hvhNextVel = setmetatable({}, { __mode = "k" })
 
 			tbl12.HvhApply = function()
-				if (tbl9.HvhMode or "HVH") == "5 Second Kick" then
+				local hvhModeNow = tbl9.HvhMode or "HVH"
+				if hvhModeNow == "5 Second Kick" or hvhModeNow == "5 Second Kick Ragdoll" then
 					hvhBurstUntil = os.clock() + 5
 				else
 					hvhBurstUntil = os.clock() + 1.5
@@ -35454,7 +35466,7 @@ Escape Timer: %*]]
 						if tbl8.DeleteShurInNK then task.spawn(tbl12.RemoveSticky, character) end
 						tbl12.ToggleCollisions(character, false)
 						tbl12.RepositionLimbs(character, true)
-						if tbl8.RagdollInNK then task.spawn(tbl12.Ragdoll, character) end
+						if tbl8.RagdollInNK or mode == "5 Second Kick Ragdoll" then task.spawn(tbl12.Ragdoll, character) end
 					end
 
 					entry.kickAP.P = tbl8.EKI and 160000 or 10000
@@ -35650,6 +35662,310 @@ Escape Timer: %*]]
 						if tbl9.NKDelayMode == "Normal" then
 							task.wait()
 						end
+					end
+				end
+			end
+		end)
+
+		-- Welcxo "Kick (spam grab)" ported into the selected-kick-method dropdown.
+		-- Phase 1: grab the target (Sit + SetNetworkOwner + CreateGrabLine) for Grab Time.
+		-- Phase 2: lock them above your saved position and spam SetNetworkOwner/DestroyGrabLine/CreateGrabLine on Heartbeat.
+		task.spawn(function()
+			local welcxoStates = {}
+			local welcxoSavedPos = nil
+
+			local function welcxoCleanupTarget(root, state)
+				welcxoStates[root] = nil
+				local character = root.Parent
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				if humanoid then
+					pcall(function()
+						humanoid.PlatformStand = false
+						humanoid.Sit = false
+					end)
+				end
+				if root.Parent then
+					pcall(function()
+						if tbl11.DestroyGrabLine then
+							tbl11.DestroyGrabLine:FireServer(root)
+						end
+					end)
+				end
+				if state and state.ownRoot and state.ownRoot.Parent and welcxoSavedPos then
+					pcall(function()
+						state.ownRoot.CFrame = welcxoSavedPos
+						state.ownRoot.AssemblyLinearVelocity = Vector3.zero
+					end)
+				end
+			end
+
+			while RunService.Heartbeat:Wait() do
+				local active = not flag11
+					and not inPlot.Value
+					and tbl8.LoopApplyMethodT
+					and tbl7.TargetMethods.Kick
+					and tbl9.TargetKickMethod == "Welcxo - Spam Grab"
+
+				if not active then
+					for root, state in pairs(welcxoStates) do
+						welcxoCleanupTarget(root, state)
+					end
+					if welcxoSavedPos then
+						local _, myRoot = tbl12.Char()
+						if myRoot then
+							pcall(function()
+								myRoot.CFrame = welcxoSavedPos
+								myRoot.AssemblyLinearVelocity = Vector3.zero
+							end)
+						end
+						welcxoSavedPos = nil
+					end
+					if flag11 then
+						return
+					end
+					continue
+				end
+
+				local _, myRoot, myHumanoid = tbl12.Char()
+				if not (myRoot and myHumanoid and myHumanoid.Health > 0) then
+					for root, state in pairs(welcxoStates) do
+						welcxoCleanupTarget(root, state)
+					end
+					welcxoSavedPos = nil
+					continue
+				end
+
+				local players = tbl12.GetTargets(false, tbl7.SelectedPlayers)
+				if #players == 0 then
+					for root, state in pairs(welcxoStates) do
+						welcxoCleanupTarget(root, state)
+					end
+					if welcxoSavedPos then
+						pcall(function()
+							myRoot.CFrame = welcxoSavedPos
+							myRoot.AssemblyLinearVelocity = Vector3.zero
+						end)
+						welcxoSavedPos = nil
+					end
+					continue
+				end
+
+				for root, state in pairs(welcxoStates) do
+					if not root.Parent then
+						welcxoCleanupTarget(root, state)
+					end
+				end
+
+				local grabTime = tbl9.WelcxoGrabTime or 0.35
+				local height = tbl9.WelcxoHeight or 17
+				local now = os.clock()
+
+				for i, player in ipairs(players) do
+					local tChar, tRoot, tHum = tbl12.Char(player)
+					if not (tRoot and tHum and tRoot.Parent and tHum.Health > 0) then
+						if tRoot then
+							welcxoCleanupTarget(tRoot, welcxoStates[tRoot])
+						end
+						continue
+					end
+
+					local state = welcxoStates[tRoot]
+					if not state then
+						welcxoSavedPos = welcxoSavedPos or myRoot.CFrame
+						state = { started = now, dragging = false, ownRoot = myRoot }
+						welcxoStates[tRoot] = state
+					end
+
+					tRoot.AssemblyLinearVelocity = Vector3.zero
+					tRoot.AssemblyAngularVelocity = Vector3.zero
+
+					if not state.dragging then
+						myRoot.CFrame = tRoot.CFrame
+						myRoot.AssemblyLinearVelocity = Vector3.zero
+						pcall(function()
+							tHum.PlatformStand = true
+							tHum.Sit = true
+							if tbl11.SetNetworkOwner then
+								tbl11.SetNetworkOwner:FireServer(tRoot, myRoot.CFrame)
+							end
+							if tbl11.CreateGrabLine then
+								tbl11.CreateGrabLine:FireServer(tRoot, Vector3.zero, tRoot.Position, false)
+							end
+						end)
+						if now - state.started >= grabTime then
+							state.dragging = true
+						end
+					else
+						if welcxoSavedPos then
+							myRoot.CFrame = welcxoSavedPos
+							myRoot.AssemblyLinearVelocity = Vector3.zero
+							local lockPos = welcxoSavedPos * CFrame.new(0, height, 0)
+							tRoot.CFrame = lockPos
+							tRoot.AssemblyLinearVelocity = Vector3.zero
+							tRoot.AssemblyAngularVelocity = Vector3.zero
+							pcall(function()
+								tHum.PlatformStand = true
+								tHum.Sit = false
+								if tbl11.SetNetworkOwner then
+									tbl11.SetNetworkOwner:FireServer(tRoot, lockPos)
+								end
+								if tbl11.DestroyGrabLine then
+									tbl11.DestroyGrabLine:FireServer(tRoot)
+								end
+								if tbl11.CreateGrabLine then
+									tbl11.CreateGrabLine:FireServer(tRoot, Vector3.zero, tRoot.Position, false)
+								end
+							end)
+						end
+					end
+				end
+			end
+		end)
+
+		-- 5 Second Kick Ragdoll: timed 5s kick that forces ragdoll so spam-grabbing actually flings targets.
+		-- Grab remotes fire in bursts while BodyPosition lifts, and DestroyGrabLine is gated (never spammed)
+		-- so targets are released with momentum instead of being grounded or held in place.
+		task.spawn(function()
+			local RAGDOLL_TICK = 0.03
+			local fiveSecUntil = 0
+			local fiveSecMovers = {}
+			local fiveSecNextRelease = setmetatable({}, { __mode = "k" })
+
+			tbl12.FiveSecRagdollApply = function()
+				fiveSecUntil = os.clock() + 5
+			end
+
+			local function fiveSecActive()
+				return not flag11
+					and not inPlot.Value
+					and tbl7.TargetMethods.Kick
+					and tbl9.TargetKickMethod == "5 Second Kick Ragdoll"
+					and os.clock() < fiveSecUntil
+			end
+
+			local function fiveSecCleanup(root, release)
+				local entry = fiveSecMovers[root]
+				if not entry then
+					return
+				end
+				fiveSecMovers[root] = nil
+				if entry.kickAP and entry.kickAP.Parent then entry.kickAP:Destroy() end
+				if entry.kickAO and entry.kickAO.Parent then entry.kickAO:Destroy() end
+				if release and root.Parent then
+					pcall(function()
+						if tbl11.DestroyGrabLine then
+							tbl11.DestroyGrabLine:FireServer(root)
+						end
+					end)
+				end
+				if sethiddenproperty then
+					pcall(function() sethiddenproperty(root, "PhysicsRepRootPart", nil) end)
+				end
+				local character = root.Parent
+				local weldHRP = root:FindFirstChild("WeldHRP")
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				if weldHRP and humanoid and humanoid:FindFirstChild("Ragdolled") and humanoid.Ragdolled.Value then
+					weldHRP.Enabled = true
+				end
+				if character then
+					task.spawn(tbl12.ToggleMotor6D, character, true, true)
+					task.spawn(tbl12.ToggleCollisions, character, true)
+				end
+			end
+
+			local function fiveSecGoal(localRoot, index, count)
+				local angle = 6.2831853071795862 / math.max(count, 1) * (index - 1)
+				local height = tbl9.FiveSecHeight or 17
+				return localRoot.Position + Vector3.new(math.cos(angle) * 10, height, math.sin(angle) * 10)
+			end
+
+			while task.wait(RAGDOLL_TICK) do
+				if not fiveSecActive() then
+					for root in pairs(fiveSecMovers) do fiveSecCleanup(root, true) end
+					continue
+				end
+
+				local _, localRoot, localHumanoid = tbl12.Char()
+				if not (localRoot and localHumanoid and localHumanoid.Health > 0) then
+					for root in pairs(fiveSecMovers) do fiveSecCleanup(root, true) end
+					continue
+				end
+
+				local players = tbl12.GetTargets(false, tbl7.SelectedPlayers)
+				if #players == 0 then
+					for root in pairs(fiveSecMovers) do fiveSecCleanup(root, true) end
+					continue
+				end
+
+				for root in pairs(fiveSecMovers) do
+					if not root.Parent then fiveSecCleanup(root, false) end
+				end
+
+				local burst = math.clamp(tbl9.FiveSecBurst or 3, 1, 6)
+				local now = os.clock()
+
+				for i, player in ipairs(players) do
+					local character, root, humanoid = tbl12.Char(player)
+					local torso = character and character:FindFirstChild("Torso")
+					if not (root and humanoid and torso and humanoid.Health > 0 and root.Parent and not root.Anchored) then
+						if root then fiveSecCleanup(root, false) end
+						continue
+					end
+
+					local goal = fiveSecGoal(localRoot, i, #players)
+					local entry = fiveSecMovers[root]
+
+					if not entry then
+						local kickAP = Instance.new("BodyPosition")
+						kickAP.Name = "KickAP"
+						kickAP.P = 160000
+						kickAP.D = 2500
+						kickAP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+						kickAP.Position = goal
+						kickAP.Parent = root
+
+						local kickAO = Instance.new("BodyGyro")
+						kickAO.Name = "KickAO"
+						kickAO.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+						kickAO.D = 200
+						kickAO.CFrame = CFrame.new()
+						kickAO.Parent = root
+
+						entry = { kickAP = kickAP, kickAO = kickAO, started = now }
+						fiveSecMovers[root] = entry
+						local weldHRP = root:FindFirstChild("WeldHRP")
+						if weldHRP then weldHRP.Enabled = false end
+						if sethiddenproperty then
+							pcall(function() sethiddenproperty(root, "PhysicsRepRootPart", root) end)
+						end
+						if tbl8.DeleteShurInNK then task.spawn(tbl12.RemoveSticky, character) end
+						tbl12.ToggleCollisions(character, false)
+						tbl12.RepositionLimbs(character, true)
+						if tbl8.RagdollInNK ~= false then
+							task.spawn(tbl12.Ragdoll, character)
+						end
+					end
+
+					entry.kickAP.P = 160000
+					entry.kickAP.D = 2500
+					entry.kickAP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+					entry.kickAP.Position = goal
+
+					local pull = goal - root.Position
+					if pull.Magnitude > 2 then
+						root.AssemblyLinearVelocity = pull.Unit * math.min(pull.Magnitude * 9, 110)
+					end
+
+					for _ = 1, burst do
+						tbl12.Grab(root)
+					end
+
+					-- Release once lifted so the ragdolled target actually flies, then re-grab on the next tick.
+					local nearGoal = (root.Position - goal).Magnitude <= 8
+					local lifted = root.Position.Y >= localRoot.Position.Y - 4
+					if nearGoal and lifted and (now - (entry.started or 0)) >= 0.25 and now >= (fiveSecNextRelease[root] or 0) then
+						fiveSecNextRelease[root] = now + 0.6
+						tbl12.RNO(root)
 					end
 				end
 			end
@@ -38201,13 +38517,16 @@ Escape Timer: %*]]
 		v21:SetupDependencies({ { options.MethodSettingsTargets, "Kick" } })
 		v21:AddDivider("Kick Methods")
 		v21:AddDropdown("TargetKickMethod", {
-			Values = { "Resonance", "HVH", "Anonim - Kick", "MangaHub - Sky Anchor", "SuiseiHub - Void", "Bloody V2 - Burst Kick", "BlainHub - Owner Pulse", "Constipated - Line Break" },
+			Values = { "Resonance", "HVH", "Anonim - Kick", "Welcxo - Spam Grab", "5 Second Kick Ragdoll", "MangaHub - Sky Anchor", "SuiseiHub - Void", "Bloody V2 - Burst Kick", "BlainHub - Owner Pulse", "Constipated - Line Break" },
 			Multi = false,
 			Default = "Resonance",
 			Text = "Selected kick method",
 			Tooltip = "Choose how to kick the target.",
 			Callback = function(method)
 				tbl9.TargetKickMethod = method
+				if method == "5 Second Kick Ragdoll" and tbl12.FiveSecRagdollApply then
+					tbl12.FiveSecRagdollApply()
+				end
 			end,
 		})
 
@@ -38267,14 +38586,14 @@ Escape Timer: %*]]
 		hvhKickOptions:AddDivider("HVH Kick")
 
 		hvhKickOptions:AddDropdown("HvhMode", {
-			Values = { "HVH", "5 Second Kick", "Remote Spam" },
+			Values = { "HVH", "5 Second Kick", "5 Second Kick Ragdoll", "Remote Spam" },
 			Multi = false,
 			Default = "HVH",
 			Text = "HVH Mode",
 			Tooltip = "HVH: continuous burst kick. 5 Second Kick: fires for 5 seconds per apply. Remote Spam: heavier remote bursts.",
 			Callback = function(hvhMode)
 				tbl9.HvhMode = hvhMode
-				if hvhMode == "5 Second Kick" and tbl12.HvhApply then
+				if (hvhMode == "5 Second Kick" or hvhMode == "5 Second Kick Ragdoll") and tbl12.HvhApply then
 					tbl12.HvhApply()
 				end
 			end,
@@ -38386,6 +38705,92 @@ Escape Timer: %*]]
 			Rounding = 0,
 			Callback = function(nkOffset)
 				tbl9.NKOffset = nkOffset
+			end,
+		})
+
+		local welcxoKickOptions = v21:AddDependencyBox()
+		welcxoKickOptions:SetupDependencies({ { options.TargetKickMethod, "Welcxo - Spam Grab" } })
+		welcxoKickOptions:AddDivider("Welcxo - Spam Grab")
+
+		welcxoKickOptions:AddSlider("WelcxoKickHeight", {
+			Text = "Kick Height",
+			Default = 17,
+			Min = 0,
+			Max = 40,
+			Compact = true,
+			Rounding = 0,
+			Tooltip = "Height above your saved position the target is locked to.",
+			Callback = function(welcxoHeight)
+				tbl9.WelcxoHeight = welcxoHeight
+			end,
+		})
+
+		welcxoKickOptions:AddSlider("WelcxoGrabTime", {
+			Text = "Grab Time",
+			Default = 0.35,
+			Min = 0.05,
+			Max = 2,
+			Compact = true,
+			Rounding = 2,
+			Suffix = " seconds",
+			Tooltip = "How long SetNetworkOwner + CreateGrabLine fire before switching to the spam-lock phase.",
+			Callback = function(welcxoGrabTime)
+				tbl9.WelcxoGrabTime = welcxoGrabTime
+			end,
+		})
+
+		local fiveSecRagdollOptions = v21:AddDependencyBox()
+		fiveSecRagdollOptions:SetupDependencies({ { options.TargetKickMethod, "5 Second Kick Ragdoll" } })
+		fiveSecRagdollOptions:AddDivider("5 Second Kick Ragdoll")
+
+		fiveSecRagdollOptions:AddSlider("FiveSecKickHeight", {
+			Text = "Kick Height",
+			Default = 17,
+			Min = 0,
+			Max = 40,
+			Compact = true,
+			Rounding = 0,
+			Callback = function(fiveSecHeight)
+				tbl9.FiveSecHeight = fiveSecHeight
+			end,
+		})
+
+		fiveSecRagdollOptions:AddSlider("FiveSecRemoteBurst", {
+			Text = "Remote Burst",
+			Default = 3,
+			Min = 1,
+			Max = 6,
+			Compact = true,
+			Rounding = 0,
+			Tooltip = "SetNetworkOwner fires per tick; DestroyGrabLine is gated so ragdolled targets fly instead of grounding.",
+			Callback = function(fiveSecBurst)
+				tbl9.FiveSecBurst = fiveSecBurst
+			end,
+		})
+
+		fiveSecRagdollOptions:AddToggle("FiveSecLoopRagdoll", {
+			Text = "Loop Ragdoll",
+			Default = true,
+			Callback = function(ragdollInNK)
+				tbl8.RagdollInNK = ragdollInNK
+			end,
+		})
+
+		fiveSecRagdollOptions:AddToggle("FiveSecAntiKickRemover", {
+			Text = "Remove Anti-Kick",
+			Default = true,
+			Callback = function(deleteShurInNK)
+				tbl8.DeleteShurInNK = deleteShurInNK
+			end,
+		})
+
+		fiveSecRagdollOptions:AddButton({
+			Text = "Trigger 5 Second Kick Ragdoll",
+			Tooltip = "Fires the 5 second ragdoll kick now on selected players.",
+			Func = function()
+				if tbl12.FiveSecRagdollApply then
+					tbl12.FiveSecRagdollApply()
+				end
 			end,
 		})
 
