@@ -18222,11 +18222,6 @@ do
 							NKOffset = 15,
 							NKDelayMode = "Normal",
 							TargetKickMethod = "Resonance",
-							VizerNKDelayMode = "Normal",
-							VizerNKOffset = 15,
-							VizerRagdoll = true,
-							VizerAntiKick = true,
-							VizerEKI = false,
 							HvhMode = "HVH",
 							HvhBurst = 3,
 							HvhAntiGround = true,
@@ -31849,9 +31844,6 @@ end
 				Tooltip = "Keeps applying selected methods to " .. str6 .. " players",
 				Callback = function(arg8)
 					tbl12.SetRuntimeToggle(arg3, arg8)
-					if arg8 and arg3 == "LoopApplyMethodT" and tbl9.TargetKickMethod == "Vizer - Kick" and tbl12.VizerApply then
-						tbl12.VizerApply()
-					end
 					if arg8 and arg3 == "LoopApplyMethodT" and tbl9.TargetKickMethod == "HVH" and tbl12.HvhApply then
 						tbl12.HvhApply()
 					end
@@ -31921,9 +31913,6 @@ end
 							tbl12.KickServer(false)
 						end
 
-						if flag12 and not arg3 and not arg2 and tbl7.TargetMethods.Kick and tbl9.TargetKickMethod == "Vizer - Kick" and tbl12.VizerApply then
-							tbl12.VizerApply()
-						end
 
 						if flag12 and not arg3 and not arg2 and tbl7.TargetMethods.Kick and tbl9.TargetKickMethod == "HVH" and tbl12.HvhApply then
 							tbl12.HvhApply()
@@ -35980,195 +35969,6 @@ Escape Timer: %*]]
 						fiveSecNextRelease[root] = now + 0.6
 						tbl12.RNO(root)
 					end
-				end
-			end
-		end)
-
-		-- Vizer classic kick: BodyPosition circle + RNO/SNO release, ported from Vizer.txt.
-		-- Runs offline using Null remotes; no third-party code is loaded at runtime.
-		task.spawn(function()
-			local vizerTracked = {}
-			local vizerBurstUntil = 0
-
-			tbl12.VizerApply = function()
-				vizerBurstUntil = os.clock() + 1.5
-			end
-
-			local function vizerSetPhysicsRep(root, value)
-				if not tbl9.VizerEKI or not root or not sethiddenproperty then
-					return
-				end
-				pcall(function()
-					sethiddenproperty(root, "PhysicsRepRootPart", value)
-				end)
-			end
-
-			local function vizerCleanup(player)
-				if not player then
-					return
-				end
-				vizerTracked[player] = nil
-				local character, root, humanoid = tbl12.Char(player)
-
-				if root then
-					local kickAP = root:FindFirstChild("KickAP")
-					local kickAO = root:FindFirstChild("KickAO")
-					local weldHRP = root:FindFirstChild("WeldHRP")
-
-					if kickAP then
-						kickAP:Destroy()
-					end
-					if kickAO then
-						kickAO:Destroy()
-					end
-					if weldHRP and humanoid and humanoid:FindFirstChild("Ragdolled") and humanoid.Ragdolled.Value then
-						weldHRP.Enabled = true
-					end
-					if tbl12.IsNetworkOwner(root) then
-						vizerSetPhysicsRep(root, nil)
-					end
-				end
-
-				if character then
-					task.spawn(tbl12.ToggleMotor6D, character, true, true)
-					task.spawn(tbl12.ToggleCollisions, character, true)
-				end
-			end
-
-			local function vizerGoal(localRoot, index, count)
-				local angle = 6.2831853071795862 / math.max(count, 1) * (index - 1)
-				return localRoot.Position + Vector3.new(math.cos(angle) * 10, tbl9.VizerNKOffset or 15, math.sin(angle) * 10)
-			end
-
-			local function vizerAfterGrab(player, character, root)
-				local fast = tbl9.VizerNKDelayMode == "Faster but worse" or not tbl9.VizerNKDelayMode
-				if fast then
-					task.delay(0.2, tbl12.RNO, root)
-				elseif tbl9.VizerNKDelayMode == "Normal" then
-					task.spawn(function()
-						task.wait()
-						tbl12.RNO(root)
-					end)
-				end
-
-				if tbl9.VizerRagdoll then
-					task.spawn(tbl12.Ragdoll, character)
-				end
-				if tbl9.VizerAntiKick then
-					task.spawn(tbl12.RemoveSticky, character)
-				end
-
-				tbl12.ToggleCollisions(character, false)
-				tbl12.RepositionLimbs(character, true)
-
-				task.delay(0.6, function()
-					if tbl9.TargetKickMethod == "Vizer - Kick"
-						and (tbl8.LoopApplyMethodT or os.clock() < vizerBurstUntil)
-						and tbl7.TargetMethods.Kick
-						and tbl7.SelectedPlayers[player]
-						and root.Parent
-						and tbl12.IsNetworkOwner(root) then
-						vizerSetPhysicsRep(root, root)
-					end
-				end)
-			end
-
-			local function vizerActive()
-				if flag11 or inPlot.Value or not tbl7.TargetMethods.Kick or tbl9.TargetKickMethod ~= "Vizer - Kick" then
-					return false
-				end
-				return tbl8.LoopApplyMethodT == true or os.clock() < vizerBurstUntil
-			end
-
-			while task.wait() do
-				if not vizerActive() then
-					for player in pairs(vizerTracked) do
-						vizerCleanup(player)
-					end
-					continue
-				end
-
-				local _, localRoot, localHumanoid = tbl12.Char()
-				if not (localRoot and localHumanoid and localHumanoid.Health > 0) then
-					for player in pairs(vizerTracked) do
-						vizerCleanup(player)
-					end
-					continue
-				end
-
-				local players = {}
-				for player in pairs(tbl7.SelectedPlayers) do
-					if player and player.Parent == Players
-						and player ~= localPlayer
-						and tbl7.SelectedPlayers[player] == true
-						and not tbl12.IsProtectedPlayer(player, true) then
-						players[#players + 1] = player
-						vizerTracked[player] = true
-					end
-				end
-
-				for player in pairs(vizerTracked) do
-					if tbl7.SelectedPlayers[player] ~= true then
-						vizerCleanup(player)
-					end
-				end
-
-				for i, player in ipairs(players) do
-					if vizerActive() and localRoot.Parent then
-						local character, root, humanoid = tbl12.Char(player)
-						local torso = character and character:FindFirstChild("Torso")
-
-						if not (root and humanoid and torso and humanoid.Health > 0) then
-							vizerCleanup(player)
-						else
-							local goal = vizerGoal(localRoot, i, #players)
-							local kickAP = root:FindFirstChild("KickAP")
-							local kickAO = root:FindFirstChild("KickAO")
-							local weldHRP = root:FindFirstChild("WeldHRP")
-
-							if not kickAP or not kickAO then
-								if kickAP then
-									kickAP:Destroy()
-								end
-								if kickAO then
-									kickAO:Destroy()
-								end
-								kickAP = Instance.new("BodyPosition")
-								local bodyGyro = Instance.new("BodyGyro")
-								kickAP.D = 200
-								kickAP.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-								kickAP.Position = goal
-								kickAP.Parent = root
-								bodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
-								bodyGyro.D = 200
-								bodyGyro.CFrame = CFrame.new()
-								bodyGyro.Parent = root
-								kickAP.Name = "KickAP"
-								bodyGyro.Name = "KickAO"
-							end
-
-							if weldHRP then
-								weldHRP.Enabled = false
-							end
-
-							kickAP.Position = goal
-
-							if not (tbl12.GetMagnitude(localRoot, root) > 33) then
-								tbl12.Grab(root)
-								vizerAfterGrab(player, character, root)
-							elseif tbl12.SNO(root) then
-								tbl12.Teleport(root, goal)
-								tbl12.Grab(root)
-								vizerAfterGrab(player, character, root)
-							else
-								vizerSetPhysicsRep(root, nil)
-							end
-						end
-					end
-				end
-
-				if tbl9.VizerNKDelayMode == "Normal" then
-					task.wait()
 				end
 			end
 		end)
@@ -49316,16 +49116,13 @@ Escape Timer: %*]]
 		v21:SetupDependencies({ { options.MethodSettingsTargets, "Kick" } })
 		v21:AddDivider("Kick Methods")
 		v21:AddDropdown("TargetKickMethod", {
-			Values = { "Resonance", "Vizer - Kick", "HVH", "Anonim - Kick", "Welcxo - Spam Grab", "MangaHub - Sky Anchor", "SuiseiHub - Void", "Bloody V2 - Burst Kick", "BlainHub - Owner Pulse", "Constipated - Line Break" },
+			Values = { "Resonance", "HVH", "Anonim - Kick", "Welcxo - Spam Grab", "MangaHub - Sky Anchor", "SuiseiHub - Void", "Bloody V2 - Burst Kick", "BlainHub - Owner Pulse", "Constipated - Line Break" },
 			Multi = false,
 			Default = "Resonance",
 			Text = "Selected kick method",
 			Tooltip = "Choose how to kick the target.",
 			Callback = function(method)
 				tbl9.TargetKickMethod = method
-				if method == "Vizer - Kick" and tbl12.VizerApply then
-					tbl12.VizerApply()
-				end
 				if method == "HVH" and tbl9.HvhMode == "5 Second Kick Ragdoll" and tbl12.FiveSecRagdollApply then
 					tbl12.FiveSecRagdollApply()
 				end
@@ -49380,70 +49177,6 @@ Escape Timer: %*]]
 			Rounding = 0,
 			Callback = function(nkOffset)
 				tbl9.NKOffset = nkOffset
-			end,
-		})
-
-		local vizerKickOptions = v21:AddDependencyBox()
-		vizerKickOptions:SetupDependencies({ { options.TargetKickMethod, "Vizer - Kick" } })
-		vizerKickOptions:AddDivider("Vizer Kick")
-
-		vizerKickOptions:AddDropdown("VizerNKDelayConf", {
-			Values = { "Normal", "Faster but worse" },
-			Multi = false,
-			Default = 1,
-			Text = "Delay Mode",
-			Callback = function(vizerDelayMode)
-				tbl9.VizerNKDelayMode = vizerDelayMode
-			end,
-		})
-
-		vizerKickOptions:AddToggle("VizerRagdollNK", {
-			Text = "Loop Ragdoll",
-			Default = true,
-			Callback = function(vizerRagdoll)
-				tbl9.VizerRagdoll = vizerRagdoll
-			end,
-		})
-
-		vizerKickOptions:AddToggle("VizerAntiKickRemoverNK", {
-			Text = "Remove Anti-Kick",
-			Default = true,
-			Callback = function(vizerAntiKick)
-				tbl9.VizerAntiKick = vizerAntiKick
-			end,
-		})
-
-		vizerKickOptions:AddToggle("VizerEKIToggle", {
-			Text = "Kick Improvements",
-			Risky = true,
-			Default = false,
-			Tooltip = "Sets PhysicsRepRootPart to keep the victim from grounding (executor dependent).",
-			Disabled = typeof(sethiddenproperty) ~= "function",
-			DisabledTooltip = "Your executor does not support this feature!",
-			Callback = function(vizerEKI)
-				tbl9.VizerEKI = vizerEKI
-			end,
-		})
-
-		vizerKickOptions:AddSlider("VizerHeightNK", {
-			Text = "Kick Height",
-			Default = 15,
-			Min = 0,
-			Max = 28,
-			Compact = true,
-			Rounding = 0,
-			Callback = function(vizerOffset)
-				tbl9.VizerNKOffset = vizerOffset
-			end,
-		})
-
-		vizerKickOptions:AddButton({
-			Text = "Trigger Vizer Kick",
-			Tooltip = "Runs the Vizer kick on selected players now.",
-			Func = function()
-				if tbl12.VizerApply then
-					tbl12.VizerApply()
-				end
 			end,
 		})
 
