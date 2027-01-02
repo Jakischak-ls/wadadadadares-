@@ -1,4 +1,4 @@
--- NULL
+-- NULL, optimized build with official Roblox image asset.
 local sources = {}
 sources.Library = [====[
 local requireModule = ...
@@ -18114,7 +18114,6 @@ do
 							AutoAntiLag = true,
 							AntiInputLag = false,
 							AntiSticky = false,
-							StickyLag = false,
 							AntiShurikenLag = false,
 							AntiBanana = false,
 							AntiSnowball = false,
@@ -18261,8 +18260,6 @@ do
 							ShiftLockKey = "LeftAlt",
 							IsBarrierBroken = false,
 							LagLines = 11,
-							StickyLagCount = 6,
-							StickyLagDelay = 0.05,
 							BlackHoles = 0,
 							Packets = 0.35,
 							PacketPrefix = "RSC | ",
@@ -25141,83 +25138,6 @@ end
 										end
 									end
 								end
-								-- Sticky Lag: spams StickyPartEvent with owned NinjaShuriken sticky parts.
-								local stickyLagToken = 0
-								local stickyLagToys = {}
-
-								local function stickyLagCleanup()
-									for toy in pairs(stickyLagToys) do
-										pcall(tbl12.DestroyToy, toy)
-									end
-									table.clear(stickyLagToys)
-								end
-
-								tbl12.SetStickyLag = function(enabled)
-									tbl8.StickyLag = enabled == true
-									stickyLagToken += 1
-									local token = stickyLagToken
-									if not tbl8.StickyLag then
-										stickyLagCleanup()
-										return
-									end
-
-									task.spawn(function()
-										while not flag11 and tbl8.StickyLag and stickyLagToken == token do
-											local targetPart = nil
-											for player in pairs(tbl7.SelectedPlayers) do
-												if player and player ~= localPlayer then
-													local character = tbl12.Char(player)
-													local torso = character and character:FindFirstChild("Torso")
-													if torso then
-														targetPart = torso
-														break
-													end
-												end
-											end
-											if not targetPart then
-												local _, myRoot = tbl12.Char()
-												targetPart = myRoot
-											end
-
-											if targetPart and targetPart.Parent and tbl11.StickyPartEvent then
-												local count = math.clamp(tonumber(tbl9.StickyLagCount) or 6, 1, 12)
-												for i = 1, count do
-													local toy = stickyLagToys[i]
-													if not toy or not toy.Parent then
-														toy = tbl12.SpawnToy("NinjaShuriken", targetPart.CFrame + Vector3.new(0, 15, 0), 3, true)
-														if toy then
-															local stickyPart = toy:WaitForChild("StickyPart", 0.5)
-															local soundPart = toy:FindFirstChild("SoundPart")
-															if soundPart and tbl12.SNO(soundPart) then
-																soundPart.CFrame = CFrame.new(0, 1e10, 0)
-															end
-															if stickyPart and tbl12.SNO(stickyPart) then
-																stickyLagToys[i] = toy
-															else
-																tbl12.DestroyToy(toy)
-															end
-														end
-													end
-
-													toy = stickyLagToys[i]
-													local stickyPart = toy and toy.Parent and toy:FindFirstChild("StickyPart")
-													if stickyPart then
-														local offset = CFrame.new((i % 3 - 1) * 0.75, (i % 5 - 2) * 0.5, (i % 7 - 3) * 0.75)
-														pcall(function()
-															tbl11.StickyPartEvent:FireServer(stickyPart, targetPart, offset)
-														end)
-													end
-												end
-											end
-
-											task.wait(math.clamp(tonumber(tbl9.StickyLagDelay) or 0.05, 0, 0.5))
-										end
-										if stickyLagToken == token then
-											stickyLagCleanup()
-										end
-									end)
-								end
-
 							end
 						end
 
@@ -48310,55 +48230,6 @@ Escape Timer: %*]]
 				tbl9.LoboStrength = arg / 3
 			end,
 		})
-
-		local StickyLag = v20:AddTab("Sticky Lag", "bean")
-
-		StickyLag:AddToggle("StickyLagToggle", {
-			Text = "Sticky Lag",
-			Default = false,
-			Risky = true,
-			Tooltip = "Spams StickyPartEvent with owned NinjaShuriken sticky parts to lag the server.",
-			Callback = function(stickyLag)
-				if tbl12.SetStickyLag then
-					tbl12.SetStickyLag(stickyLag)
-				end
-			end,
-		}):AddKeyPicker("StickyLagKey", {
-			Text = "Sticky Lag",
-			Default = nil,
-			Mode = "Toggle",
-			NoUI = false,
-			Risky = true,
-			SyncToggleState = true,
-		})
-
-		StickyLag:AddDivider("Sticky Lag Settings")
-
-		StickyLag:AddSlider("StickyLagCountSlider", {
-			Text = "Sticky Parts",
-			Default = 6,
-			Min = 1,
-			Max = 12,
-			Rounding = 0,
-			Compact = true,
-			Callback = function(stickyLagCount)
-				tbl9.StickyLagCount = stickyLagCount
-			end,
-		})
-
-		StickyLag:AddSlider("StickyLagDelaySlider", {
-			Text = "Fire Delay",
-			Default = 0.05,
-			Min = 0,
-			Max = 0.5,
-			Rounding = 2,
-			Compact = true,
-			Suffix = " seconds",
-			Callback = function(stickyLagDelay)
-				tbl9.StickyLagDelay = stickyLagDelay
-			end,
-		})
-
 	end
 
 	do
@@ -57452,7 +57323,6 @@ Rejoined: %rejoinedPlayer%, %listCount%]],
 		pcall(tbl12.SetDesync, false)
 		pcall(tbl12.SetLookFigures, false)
 		pcall(tbl12.SetAntiShurikenLag, false)
-		pcall(tbl12.SetStickyLag, false)
 		pcall(tbl12.SetBrokenPartHighlights, false)
 		pcall(tbl12.ClearFling)
 
